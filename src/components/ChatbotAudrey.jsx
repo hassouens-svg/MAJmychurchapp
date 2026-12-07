@@ -110,10 +110,10 @@ const ChatbotAudrey = () => {
       <button
         onClick={() => setIsOpen(true)}
         className="no-print fixed bottom-5 right-5 z-50 bg-gradient-to-r from-indigo-600 to-violet-600 text-white p-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-110 flex items-center gap-2"
-        title="Assistant"
+        title="Assistant" aria-label="Ouvrir l'assistant"
       >
         <MessageCircle className="h-6 w-6" />
-        <span className="text-sm font-medium pr-1">Assistant</span>
+        <span className="hidden pr-1 text-sm font-medium sm:inline">Assistant</span>
       </button>
     );
   }

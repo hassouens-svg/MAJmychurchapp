@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import PageLoader from './components/PageLoader';
 import NotFoundPage from './pages/NotFoundPage';
 import RoleHome from './components/RoleHome';
+import AccessGate from './components/AccessGate';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { CitiesProvider } from './contexts/CitiesContext';
 import { SelectedCityProvider } from './contexts/SelectedCityContext';
@@ -82,6 +83,7 @@ function App() {
         <SelectedCityProvider>
         <BrowserRouter>
         <Suspense fallback={<PageLoader />}>
+        <AccessGate>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -202,6 +204,7 @@ function App() {
           <Route path="/pcnc" element={<Navigate to="/" replace />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </AccessGate>
         </Suspense>
       </BrowserRouter>
       </SelectedCityProvider>

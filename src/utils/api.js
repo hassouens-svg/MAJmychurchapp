@@ -37,9 +37,9 @@ export const isAuthenticated = () => {
 
 // Logout
 export const logout = () => {
-  localStorage.removeItem('token');
-  localStorage.removeItem('user');
-  window.location.href = '/login';
+  // Déconnexion = fermeture de la session d'accès (retour à l'écran de connexion)
+  ['token', 'user', 'gate_token', 'original_user', 'selected_department', 'selected_role'].forEach((k) => localStorage.removeItem(k));
+  window.location.href = '/';
 };
 
 // Create axios instance with auth header
@@ -63,7 +63,8 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    // La session commune n'est pas encore reconnue par l'API : on ne déconnecte pas sur un 401
+    if (error.response?.status === 401 && getUser()?.id !== 'session-globale') {
       logout();
     }
     return Promise.reject(error);
