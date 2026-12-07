@@ -5,8 +5,8 @@
 --
 -- Le serveur garde la logique MongoDB d'origine : chaque collection est une table
 -- (id texte, ville, document complet en JSONB), créée automatiquement au premier usage.
--- Ces fonctions ne sont appelables qu'avec la clé secrète (rôle service_role),
--- jamais depuis le navigateur.
+-- Ces fonctions s'exécutent avec les droits du propriétaire (security definer) pour pouvoir créer
+-- les tables, mais ne sont appelables qu'avec la clé secrète (rôle service_role), jamais depuis le navigateur.
 -- =============================================================================
 
 create or replace function public.set_updated_at() returns trigger
@@ -22,7 +22,7 @@ language sql immutable as $$ select tbl ~ '^[a-z_][a-z0-9_]{0,62}$' $$;
 
 -- Crée la table d'une collection si elle n'existe pas encore
 create or replace function public.mca_ensure(tbl text) returns void
-language plpgsql as $$
+language plpgsql security definer set search_path = public as $$
 begin
   if not public.mca_nom_valide(tbl) then raise exception 'Nom de collection invalide: %', tbl; end if;
   if to_regclass(format('public.%I', tbl)) is not null then return; end if;
@@ -41,7 +41,7 @@ end $$;
 -- Lit les documents d'une collection. crit = égalités simples {champ: valeur} pour présélectionner
 -- (une valeur égale OU contenue dans un tableau, comme MongoDB). Renvoie [[id, document], …].
 create or replace function public.mca_find(tbl text, crit jsonb default '{}'::jsonb) returns jsonb
-language plpgsql stable as $$
+language plpgsql stable security definer set search_path = public as $$
 declare
   cond text := 'true';
   k text;
@@ -64,7 +64,7 @@ end $$;
 
 -- Écrit (insère ou remplace) des documents : rows = [[id, document], …]
 create or replace function public.mca_upsert(tbl text, rows jsonb) returns integer
-language plpgsql as $$
+language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
   perform public.mca_ensure(tbl);
@@ -77,7 +77,7 @@ end $$;
 
 -- Supprime des documents par identifiant
 create or replace function public.mca_delete(tbl text, ids text[]) returns integer
-language plpgsql as $$
+language plpgsql security definer set search_path = public as $$
 declare n integer;
 begin
   if not public.mca_nom_valide(tbl) then raise exception 'Nom de collection invalide: %', tbl; end if;
@@ -89,7 +89,7 @@ end $$;
 
 -- Liste des collections existantes
 create or replace function public.mca_tables() returns text[]
-language sql stable as $$
+language sql stable security definer set search_path = public as $$
   select coalesce(array_agg(c.table_name::text order by c.table_name), '{}')
   from information_schema.columns c
   where c.table_schema = 'public' and c.column_name = 'data' and c.data_type = 'jsonb'
