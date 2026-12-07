@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  BarChart3, BookOpen, ChevronRight, Church, Flame, Heart, LogOut, Star, TrendingUp, UserCheck, Users,
+  ArrowUpRight, BarChart3, BookOpen, Church, Flame, Heart, LogOut, Star, TrendingUp, UserCheck, Users,
 } from 'lucide-react';
 import { getUser, logout } from '../utils/api';
 import BandeauDefilant from '../components/BandeauDefilant';
@@ -55,82 +55,83 @@ const HomePage = () => {
   }, []);
 
   const departments = [
-    { id: 'accueil', path: '/visitors', title: 'Accueil & Intégration', text: 'Nouveaux arrivants et statistiques des cultes', icon: UserCheck, tone: 'from-sky-500 to-blue-600' },
-    { id: 'promotions', path: '/bergeries', title: 'Promotions & Discipolat', text: 'Suivi des promos et des familles de disciples', icon: TrendingUp, tone: 'from-violet-500 to-purple-700' },
-    { id: 'familles-impact', path: '/familles-impact', title: "Familles d'Impact", text: 'Cellules de maison, membres et réunions', icon: Users, tone: 'from-emerald-500 to-green-700' },
-    { id: 'evangelisation', path: '/dynamique-evangelisation', title: 'Évangélisation', text: 'Sorties, âmes touchées et nouvelles naissances', icon: Flame, tone: 'from-rose-500 to-red-600' },
-    { id: 'mpi', path: '/mpi', title: 'Prière (MPI)', text: 'Tour et chaîne de prière, planning', icon: BookOpen, tone: 'from-amber-500 to-orange-600' },
-    { id: 'ministere-stars', path: '/select-ville-stars', title: 'Ministère des Stars', text: 'Serviteurs, départements et plannings', icon: Star, tone: 'from-yellow-400 to-amber-500' },
-    { id: 'tableau-de-bord', path: '/tableau-de-bord', title: 'Tableau de bord', text: 'Toutes les analyses, église par église', icon: BarChart3, tone: 'from-indigo-500 to-indigo-700' },
-    { id: 'bergers-eglise', path: '/select-ville-bergers-eglise', title: "Bergers d'Église", text: 'La vue complète de votre ville', icon: Church, tone: 'from-fuchsia-500 to-pink-600' },
+    { id: 'accueil', path: '/visitors', title: 'Accueil & Intégration', text: 'Nouveaux arrivants et statistiques des cultes', icon: UserCheck, tone: 'bg-sky-50 text-sky-600', bar: 'bg-sky-500' },
+    { id: 'promotions', path: '/bergeries', title: 'Promotions & Discipolat', text: 'Suivi des promos et des familles de disciples', icon: TrendingUp, tone: 'bg-violet-50 text-violet-600', bar: 'bg-violet-500' },
+    { id: 'familles-impact', path: '/familles-impact', title: "Familles d'Impact", text: 'Cellules de maison, membres et réunions', icon: Users, tone: 'bg-emerald-50 text-emerald-600', bar: 'bg-emerald-500' },
+    { id: 'evangelisation', path: '/dynamique-evangelisation', title: 'Évangélisation', text: 'Sorties, âmes touchées et nouvelles naissances', icon: Flame, tone: 'bg-rose-50 text-rose-600', bar: 'bg-rose-500' },
+    { id: 'mpi', path: '/mpi', title: 'Prière (MPI)', text: 'Tour et chaîne de prière, planning', icon: BookOpen, tone: 'bg-orange-50 text-orange-600', bar: 'bg-orange-500' },
+    { id: 'ministere-stars', path: '/select-ville-stars', title: 'Ministère des Stars', text: 'Serviteurs, départements et plannings', icon: Star, tone: 'bg-amber-50 text-amber-600', bar: 'bg-amber-400' },
+    { id: 'tableau-de-bord', path: '/tableau-de-bord', title: 'Tableau de bord', text: 'Toutes les analyses, église par église', icon: BarChart3, tone: 'bg-indigo-50 text-indigo-600', bar: 'bg-indigo-500' },
+    { id: 'bergers-eglise', path: '/select-ville-bergers-eglise', title: "Bergers d'Église", text: 'La vue complète de votre ville', icon: Church, tone: 'bg-fuchsia-50 text-fuchsia-600', bar: 'bg-fuchsia-500' },
   ];
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-brand-gradient text-white">
-      <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[480px] w-[480px] rounded-full bg-fuchsia-400/20 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -left-40 top-1/3 h-[420px] w-[420px] rounded-full bg-indigo-400/20 blur-3xl" />
-
+    <div className="flex min-h-screen flex-col bg-[#f5f6fa] text-slate-900">
       <BandeauDefilant canEdit={isSuperAdmin} />
 
-      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-        <div className="flex items-center gap-3">
-          <img src="/logo-icc.png" alt="" className="logo-blend sm" />
-          <div className="leading-tight">
-            <p className="text-[15px] font-semibold tracking-tight">MyChurchApp</p>
-            <p className="text-xs text-white/60">ICC BFC-Italie</p>
+      <header className="border-b border-slate-200/80 bg-white">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-8">
+          <div className="flex items-center gap-3">
+            <img src="/logo-icc.png" alt="" className="h-9 w-9 rounded-md object-cover" />
+            <div className="leading-tight">
+              <p className="text-[15px] font-semibold tracking-tight">MyChurchApp</p>
+              <p className="text-xs text-slate-500">ICC BFC-Italie</p>
+            </div>
           </div>
+          <button type="button" onClick={logout}
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50">
+            <LogOut className="h-4 w-4" /><span className="hidden sm:inline">Se déconnecter</span>
+          </button>
         </div>
-        <button type="button" onClick={logout}
-          className="inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 text-sm font-medium backdrop-blur transition hover:bg-white/20 sm:px-4">
-          <LogOut className="h-4 w-4" /><span className="hidden sm:inline">Se déconnecter</span>
-        </button>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-6xl px-5 pb-16 sm:px-8">
-        <section className="flex flex-col items-center pb-8 pt-4 text-center animate-fade-in-up sm:pb-10 sm:pt-6">
-          <img src="/logo-icc.png" alt="Logo Impact Centre Chrétien" className="logo-blend lg mb-3" />
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-white/60">Impact Centre Chrétien</p>
-          <h1 className="mt-2 text-[34px] font-bold leading-tight tracking-tight sm:text-5xl">ICC BFC-Italie</h1>
-          <p className="mt-3 max-w-md text-[15px] leading-relaxed text-white/70 text-balance sm:text-base">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 sm:px-8">
+        <section className="relative flex flex-col items-center pb-8 pt-9 text-center animate-fade-in-up sm:pb-10 sm:pt-12">
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-0 mx-auto h-56 max-w-2xl bg-[radial-gradient(closest-side,hsl(var(--primary)/0.10),transparent)]" />
+          <img src="/logo-icc.png" alt="Logo Impact Centre Chrétien" className="logo-tile relative mb-5 h-[72px] w-[72px] rounded-lg object-cover shadow-[0_10px_30px_-12px_rgba(60,20,150,0.55)] sm:h-20 sm:w-20" />
+          <p className="relative text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">Impact Centre Chrétien</p>
+          <h1 className="relative mt-2 text-[30px] font-bold leading-tight tracking-tight text-slate-900 sm:text-[40px]">ICC BFC-Italie</h1>
+          <p className="relative mt-2 max-w-md text-[15px] leading-relaxed text-slate-500 text-balance">
             Bourgogne-Franche-Comté et Italie — choisissez un espace pour commencer.
           </p>
         </section>
 
         <section aria-labelledby="dept-title" className="animate-fade-in-up" style={{ animationDelay: '0.08s' }}>
-          <h2 id="dept-title" className="sr-only">Départements</h2>
-          <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+          <h2 id="dept-title" className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">Espaces</h2>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {departments.map((d) => {
               const Icon = d.icon;
               return (
                 <button key={d.id} type="button" onClick={() => navigate(d.path)} data-testid={`dept-card-${d.id}`}
-                  className="group flex items-center gap-3 rounded-xl bg-white px-3.5 py-3 text-left text-slate-900 shadow-[0_8px_22px_-12px_rgba(15,10,60,0.5)] ring-1 ring-black/5 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-14px_rgba(15,10,60,0.6)] focus:outline-none focus-visible:ring-4 focus-visible:ring-white/50">
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${d.tone} text-white shadow-sm`}>
-                    <Icon className="h-[18px] w-[18px]" />
+                  className="group relative flex min-h-[138px] flex-col overflow-hidden rounded-lg border border-slate-200 bg-white p-4 text-left shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_12px_28px_-14px_rgba(16,24,40,0.28)] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:min-h-[156px] sm:p-5">
+                  <span aria-hidden className={`absolute inset-x-0 top-0 h-[3px] ${d.bar} opacity-80 transition group-hover:opacity-100`} />
+                  <span className="flex items-start justify-between">
+                    <span className={`flex h-10 w-10 items-center justify-center rounded-md ${d.tone}`}>
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 text-slate-300 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-slate-600" />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] font-semibold leading-tight tracking-tight">{d.title}</span>
-                    <span className="mt-0.5 block truncate text-[12px] leading-snug text-slate-500">{d.text}</span>
+                  <span className="mt-auto pt-4">
+                    <span className="block text-[15px] font-semibold leading-snug tracking-tight">{d.title}</span>
+                    <span className="mt-1 line-clamp-2 block text-[12.5px] leading-snug text-slate-500 sm:text-[13px]">{d.text}</span>
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
                 </button>
               );
             })}
           </div>
         </section>
-
       </main>
 
-      <footer className="relative z-10 border-t border-white/10 px-5 py-8 text-center">
+      <footer className="border-t border-slate-200 bg-white px-5 py-7 text-center">
         <div className="mx-auto max-w-3xl space-y-1.5">
-          <p className="inline-flex items-center gap-2 text-sm font-semibold"><Heart className="h-4 w-4 text-white/60" />MyChurchApp</p>
-          <p className="text-[13px] leading-relaxed text-white/55">
-            Application web de gestion d'église développée par <span className="text-white/80">Impact Centre Chrétien Dijon</span>,
-            sous la supervision du <span className="text-white/80">Pasteur Narcisse HAMY</span>.
+          <p className="inline-flex items-center gap-2 text-sm font-semibold text-slate-800"><Heart className="h-4 w-4 text-primary" />MyChurchApp</p>
+          <p className="text-[13px] leading-relaxed text-slate-500">
+            Application web de gestion d'église développée par <span className="font-medium text-slate-700">Impact Centre Chrétien Dijon</span>,
+            sous la supervision du <span className="font-medium text-slate-700">Pasteur Narcisse HAMY</span>.
           </p>
-          <p className="text-xs text-white/35">© {new Date().getFullYear()} ICC BFC-Italie</p>
+          <p className="text-xs text-slate-400">© {new Date().getFullYear()} ICC BFC-Italie</p>
         </div>
       </footer>
-
     </div>
   );
 };

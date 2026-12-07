@@ -9,7 +9,7 @@
 
 @layer base {
   :root {
-    --background: 240 20% 98.5%;
+    --background: 228 33% 97.5%;
     --foreground: 240 24% 12%;
     --card: 0 0% 100%;
     --card-foreground: 240 24% 12%;
@@ -35,7 +35,7 @@
     --chart-3: 330 70% 55%;
     --chart-4: 38 92% 52%;
     --chart-5: 200 75% 48%;
-    --radius: 0.75rem;
+    --radius: 0.375rem;
 
     --sidebar: 252 46% 14%;
     --sidebar-foreground: 250 30% 92%;
@@ -142,20 +142,7 @@
   main { padding: 0 !important; }
 }
 
-/* ---- Logo ICC (carré) fondu dans le décor ---- */
-.logo-blend {
-  display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 24%;
-  /* bords adoucis : le carré violet se fond dans le fond de la page */
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent),
-    linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent),
-    linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
-  mask-composite: intersect;
-  animation: logo-float 6s ease-in-out infinite;
-}
-.logo-blend.sm { width: 40px; height: 40px; -webkit-mask-image: none; mask-image: none; border-radius: 11px; animation: none; }
-.logo-blend.lg { width: 124px; height: 124px; }
-.logo-blend.card { -webkit-mask-image: none; mask-image: none; border-radius: 22px; box-shadow: 0 18px 40px -16px rgba(60, 20, 150, 0.45); }
-@keyframes logo-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .logo-blend { animation: none; } }
+/* ---- Logo ICC : tuile carrée, léger flottement ---- */
+.logo-tile { animation: logo-float 6s ease-in-out infinite; }
+@keyframes logo-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .logo-tile { animation: none; } }

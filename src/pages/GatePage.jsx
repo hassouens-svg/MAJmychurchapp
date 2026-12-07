@@ -40,19 +40,19 @@ export default function GatePage({ onOpen }) {
     } catch { setError('Connexion impossible. Vérifiez votre réseau.'); } finally { setLoading(false); }
   };
 
-  const field = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[hsl(var(--primary))] focus:ring-4 focus:ring-[hsl(var(--primary)/0.12)]';
+  const field = 'h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[hsl(var(--primary))] focus:ring-4 focus:ring-[hsl(var(--primary)/0.12)]';
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#f7f7fb] px-4 py-10">
-      <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[520px] -translate-x-1/2 rounded-full bg-[hsl(var(--primary)/0.10)] blur-3xl" />
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#f5f6fa] px-4 py-10">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(closest-side,hsl(var(--primary)/0.10),transparent)]" />
       <main className="relative w-full max-w-[400px] animate-fade-in-up">
         <div className="mb-8 flex flex-col items-center text-center">
-          <img src="/logo-icc.png" alt="Impact Centre Chrétien" className="logo-blend card mb-6" />
+          <img src="/logo-icc.png" alt="Impact Centre Chrétien" className="logo-tile mb-6 h-[72px] w-[72px] rounded-lg object-cover shadow-[0_10px_30px_-12px_rgba(60,20,150,0.55)]" />
           <h1 className="text-[28px] font-semibold tracking-tight text-slate-900">MyChurchApp</h1>
           <p className="mt-1.5 text-[15px] text-slate-500">Application web de gestion d'église</p>
         </div>
 
-        <form onSubmit={submit} className="space-y-4 rounded-3xl border border-slate-200/80 bg-white/90 p-6 shadow-[0_20px_60px_-20px_rgba(40,30,110,0.25)] backdrop-blur sm:p-7" noValidate>
+        <form onSubmit={submit} className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-[0_12px_40px_-18px_rgba(16,24,40,0.25)] sm:p-7" noValidate>
           <div className="space-y-1.5">
             <label htmlFor="g-email" className="text-sm font-medium text-slate-700">Identifiant</label>
             <input id="g-email" type="email" autoComplete="username" inputMode="email" className={field} placeholder="adresse e-mail"
@@ -72,10 +72,10 @@ export default function GatePage({ onOpen }) {
           <div className="space-y-1.5">
             <label htmlFor="g-code" className="text-sm font-medium text-slate-700">Vérification</label>
             <div className="flex items-center gap-2">
-              <div className="flex h-14 flex-1 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+              <div className="flex h-14 flex-1 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50">
                 {captcha.image ? <img src={captcha.image} alt="Code de vérification à recopier" className="h-14 w-auto select-none" draggable={false} /> : <Loader2 className="h-5 w-5 animate-spin text-slate-400" />}
               </div>
-              <button type="button" onClick={loadCaptcha} aria-label="Nouveau code" className="flex h-14 w-12 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800">
+              <button type="button" onClick={loadCaptcha} aria-label="Nouveau code" className="flex h-14 w-12 items-center justify-center rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800">
                 <RefreshCw className="h-4 w-4" />
               </button>
             </div>
@@ -83,10 +83,10 @@ export default function GatePage({ onOpen }) {
               className={`${field} uppercase tracking-[0.3em] placeholder:normal-case placeholder:tracking-normal`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
           </div>
 
-          {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
           <button type="submit" disabled={loading}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[hsl(var(--primary))] text-[15px] font-medium text-white shadow-lg shadow-[hsl(var(--primary)/0.3)] transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60">
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-md bg-[hsl(var(--primary))] text-[15px] font-medium text-white shadow-sm transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60">
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
             Se connecter
           </button>

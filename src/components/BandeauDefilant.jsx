@@ -63,14 +63,14 @@ export default function BandeauDefilant({ canEdit = false }) {
   const duration = Math.max(20, Math.round(messages.join(' ').length / 4.5));
 
   return (
-    <div className="relative z-20 flex items-center border-b border-white/10 bg-black/10 text-[13px] backdrop-blur">
+    <div className="relative z-20 flex items-center bg-primary text-[13px]">
       <div className="min-w-0 flex-1 overflow-hidden whitespace-nowrap py-1.5" aria-label={messages.join(' — ').replaceAll('**', '')}>
         <div className="inline-block animate-marquee" style={{ animationDuration: `${duration}s` }} aria-hidden>
           {[0, 1].map((k) => (
-            <span key={k} className="text-white/85">
+            <span key={k} className="text-white/95">
               {messages.map((m, i) => (
                 <React.Fragment key={i}>
-                  <span className="mx-8"><Message text={m} /></span><span className="text-white/30">•</span>
+                  <span className="mx-8"><Message text={m} /></span><span className="text-white/40">•</span>
                 </React.Fragment>
               ))}
             </span>
@@ -79,7 +79,7 @@ export default function BandeauDefilant({ canEdit = false }) {
       </div>
       {canEdit && (
         <button type="button" onClick={edit} title="Modifier le bandeau" aria-label="Modifier le bandeau"
-          className="mx-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:bg-white/15 hover:text-white">
+          className="mx-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-white/75 transition hover:bg-white/15 hover:text-white">
           <Pencil className="h-3.5 w-3.5" />
         </button>
       )}

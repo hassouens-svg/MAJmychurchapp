@@ -98,23 +98,23 @@ const groupBySection = (items) => {
 };
 
 const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout }) => (
-  <div className="flex h-full flex-col bg-[hsl(var(--sidebar))] text-[hsl(var(--sidebar-foreground))]">
+  <div className="flex h-full flex-col border-r bg-white text-slate-700">
     <button
       type="button"
       onClick={() => onNavigate('/')}
       className="flex items-center gap-3 px-5 pt-6 pb-5 text-left"
     >
-      <img src="/logo-icc.png" alt="ICC" className="h-10 w-10 rounded-xl bg-white p-1 object-contain shadow" />
+      <img src="/logo-icc.png" alt="ICC" className="h-10 w-10 rounded-md object-cover" />
       <div className="min-w-0">
-        <p className="text-sm font-bold leading-tight tracking-tight text-white">ICC BFC-Italie</p>
-        <p className="truncate text-xs text-[hsl(var(--sidebar-muted))]">MyChurchApp</p>
+        <p className="text-sm font-bold leading-tight tracking-tight text-slate-900">ICC BFC-Italie</p>
+        <p className="truncate text-xs text-slate-400">MyChurchApp</p>
       </div>
     </button>
 
     <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 scrollbar-hide" aria-label="Navigation principale">
       {groups.map((group) => (
         <div key={group.key}>
-          <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[hsl(var(--sidebar-muted))]">
+          <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             {group.label}
           </p>
           <ul className="space-y-0.5">
@@ -128,10 +128,10 @@ const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout }) => (
                     onClick={() => onNavigate(item.path)}
                     data-testid={`nav-${item.path.replace(/\//g, '-').replace(/^-/, '')}`}
                     className={cn(
-                      'group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                      'group flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                       active
-                        ? 'bg-white text-[hsl(var(--sidebar))] shadow-sm'
-                        : 'text-[hsl(var(--sidebar-foreground))]/80 hover:bg-[hsl(var(--sidebar-accent))] hover:text-white'
+                        ? 'bg-primary/[0.08] text-primary font-semibold'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     )}
                   >
                     <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-primary' : 'opacity-80')} />
@@ -145,11 +145,11 @@ const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout }) => (
       ))}
 
       <div>
-        <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[hsl(var(--sidebar-muted))]">Général</p>
+        <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Général</p>
         <button
           type="button"
           onClick={() => onNavigate('/')}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-[hsl(var(--sidebar-foreground))]/80 hover:bg-[hsl(var(--sidebar-accent))] hover:text-white"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
         >
           <LayoutGrid className="h-4 w-4 opacity-80" />
           Tous les départements
@@ -157,14 +157,14 @@ const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout }) => (
       </div>
     </nav>
 
-    <div className="border-t border-white/10 p-3 safe-bottom">
-      <div className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/90 text-sm font-semibold uppercase text-white">
+    <div className="border-t p-3 safe-bottom">
+      <div className="flex items-center gap-3 rounded-md bg-slate-50 p-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-semibold uppercase text-white">
           {(user?.username || '?').slice(0, 2)}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-white">{user?.username}</p>
-          <p className="truncate text-xs text-[hsl(var(--sidebar-muted))]">
+          <p className="truncate text-sm font-semibold text-slate-900">{user?.username}</p>
+          <p className="truncate text-xs text-slate-400">
             {getRoleLabel(user?.role)}{user?.city ? ` · ${user.city}` : ''}
           </p>
         </div>
@@ -173,7 +173,7 @@ const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout }) => (
           onClick={onLogout}
           title="Déconnexion"
           data-testid="logout-button"
-          className="rounded-lg p-2 text-[hsl(var(--sidebar-muted))] hover:bg-white/10 hover:text-white"
+          className="rounded-md p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-900"
         >
           <LogOut className="h-4 w-4" />
         </button>
@@ -265,7 +265,7 @@ const Layout = ({ children }) => {
 
       {/* Barre latérale mobile */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-72 border-0 p-0 [&>button]:text-white">
+        <SheetContent side="left" className="w-72 border-0 p-0 [&>button]:text-slate-500">
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SidebarContent {...sidebarProps} />
         </SheetContent>
@@ -273,7 +273,7 @@ const Layout = ({ children }) => {
 
       <div className="lg:pl-64">
         {/* Barre du haut */}
-        <header className="no-print sticky top-0 z-30 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <header className="no-print sticky top-0 z-30 border-b bg-white/90 backdrop-blur supports-[backdrop-filter]:bg-white/80">
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:px-6 lg:px-8">
             <Button
               variant="ghost"
