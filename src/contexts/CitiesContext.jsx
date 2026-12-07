@@ -1,6 +1,5 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { getCities } from '../utils/api';
-import { toast } from 'sonner';
 
 const CitiesContext = createContext();
 
@@ -30,10 +29,7 @@ export const CitiesProvider = ({ children }) => {
     } catch (err) {
       console.error('Error loading cities:', err);
       setError(err.message || 'Erreur lors du chargement des villes');
-      // Only show toast if user is authenticated (not on homepage)
-      if (token) {
-        toast.error('Erreur lors du chargement des villes');
-      }
+      // Pas de message global : chaque page qui a besoin des villes affiche sa propre erreur
     } finally {
       setLoading(false);
     }

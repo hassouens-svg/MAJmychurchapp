@@ -63,7 +63,7 @@ export default function BandeauDefilant({ canEdit = false }) {
   const duration = Math.max(20, Math.round(messages.join(' ').length / 4.5));
 
   return (
-    <div className="relative z-20 flex items-center bg-primary text-[13px]">
+    <div className="relative z-20 flex items-center border-b border-white/10 bg-black/15 text-[13px]">
       <div className="min-w-0 flex-1 overflow-hidden whitespace-nowrap py-1.5" aria-label={messages.join(' — ').replaceAll('**', '')}>
         <div className="inline-block animate-marquee" style={{ animationDuration: `${duration}s` }} aria-hidden>
           {[0, 1].map((k) => (
