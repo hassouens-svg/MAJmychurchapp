@@ -316,27 +316,12 @@ export default function DiscipolatPage() {
   
   // Naviguer vers le détail d'un faiseur (groupe) - avec contexte pour le retour
   const navigateToFaiseur = (faiseur) => {
-    if (faiseur.type === 'promotion' && faiseur.needs_password) {
-      // For promotions, redirect to login page with pre-filled bergerie username
-      const monthName = faiseur.nom?.replace('Bergerie ', '') || '';
-      const bergerUsername = `Bergerie de ${monthName}`;
-      
-      // Save return context
-      const returnContext = {
-        page: 'discipolat',
-        ville: selectedCity,
-        familleId: selectedFamilleDetail?.id,
-        familleNom: selectedFamilleDetail?.nom,
-        view: currentView
-      };
-      localStorage.setItem('discipolat_return_context', JSON.stringify(returnContext));
-      
-      navigate('/login', { 
-        state: { 
-          returnTo: '/bergerie/dashboard',
-          prefillUsername: bergerUsername
-        } 
-      });
+    if (faiseur.type === 'promotion') {
+      // Une promotion s'ouvre dans la vue Promotions (même présentation que le Discipolat)
+      const txt = `${faiseur.month_name || ''} ${faiseur.nom || ''} ${faiseur.id || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const idx = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'].findIndex((m) => txt.includes(m));
+      const ville = faiseur.ville || selectedCity;
+      navigate(idx >= 0 && ville ? `/promotions/${encodeURIComponent(ville)}/${String(idx + 1).padStart(2, '0')}` : `/promotions${ville ? `/${encodeURIComponent(ville)}` : ''}`);
       return;
     }
     

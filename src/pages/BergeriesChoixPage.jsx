@@ -249,25 +249,12 @@ const BergeriesChoixPage = () => {
           </Dialog>
         </div>
 
-        {/* Bouton Stratégies */}
-        <div className="mb-8">
-          <Button 
-            onClick={() => navigate('/bergeries/strategies')}
-            className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white py-6 text-lg shadow-lg"
-          >
-            <BookOpen className="h-6 w-6 mr-3" />
-            <span className="hidden sm:inline">Voir les différentes stratégies pour attirer et fidéliser les âmes</span>
-            <span className="sm:hidden">Stratégies</span>
-            <Target className="h-6 w-6 ml-3" />
-          </Button>
-        </div>
-
         {/* Choix des familles de disciple */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Promotions (mois d'arrivée) */}
           <Card 
             className="cursor-pointer hover:shadow-xl transition-all hover:border-purple-400 hover:bg-purple-50 group"
-            onClick={() => navigate('/bergeries-promotions')}
+            onClick={() => navigate('/promotions')}
           >
             <CardHeader className="text-center pb-4">
               <div className="mx-auto w-16 h-16 bg-purple-600 rounded-full flex items-center justify-center mb-4 group-hover:bg-purple-700 transition-colors">
@@ -404,17 +391,6 @@ const BergeriesChoixPage = () => {
           </Dialog>
         </div>
 
-        {/* Bouton Comptes Rendus */}
-        <div className="mt-4">
-          <Button 
-            onClick={() => navigate('/comptes-rendus-bergerie')}
-            className="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white py-5 text-lg shadow-lg"
-          >
-            <BookOpen className="h-5 w-5 mr-3" />
-            Comptes Rendus Hebdomadaires
-            <ChevronRight className="h-5 w-5 ml-2" />
-          </Button>
-        </div>
       </div>
     </div>
   );

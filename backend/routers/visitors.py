@@ -378,6 +378,9 @@ async def update_visitor(visitor_id: str, update_data: VisitorUpdate, current_us
     
     # Update only provided fields
     update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    # La promo suit la date d'arrivée (règle métier : assigned_month = AAAA-MM de visit_date)
+    if update_dict.get("visit_date"):
+        update_dict["assigned_month"] = update_dict["visit_date"][:7]
     
     if update_dict:
         await db.visitors.update_one({"id": visitor_id}, {"$set": update_dict})
@@ -400,7 +403,8 @@ async def get_deleted_visitors(current_user: dict = Depends(get_current_user)):
 @router.delete("/visitors/{visitor_id}")
 async def delete_visitor(visitor_id: str, current_user: dict = Depends(get_current_user)):
     """Delete a visitor (soft delete - mark as deleted)"""
-    visitor = await db.visitors.find_one({"id": visitor_id, "city": current_user["city"]})
+    query = {"id": visitor_id} if current_user["role"] in ["super_admin", "pasteur"] else {"id": visitor_id, "city": current_user["city"]}
+    visitor = await db.visitors.find_one(query)
     
     if not visitor:
         raise HTTPException(status_code=404, detail="Visitor not found")
@@ -521,10 +525,12 @@ async def get_visitor_kpis(visitor_id: str):
         avg_score = 0
         avg_level = "Non classé"
     
+    visitor = await db.visitors.find_one({"id": visitor_id}, {"_id": 0, "manual_discipolat_status": 1})
     return {
         "kpis": kpis,
         "average_score": round(avg_score, 1),
         "average_level": avg_level,
+        "manual_status": (visitor or {}).get("manual_discipolat_status"),
         "weights": KPI_WEIGHTS
     }
 

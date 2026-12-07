@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { homePathFor } from '../components/RoleHome';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { login, isAuthenticated } from '../utils/api';
 import { Button } from '../components/ui/button';
@@ -66,26 +67,9 @@ const LoginPage = () => {
         return;
       }
       
-      // Default navigation based on role
+      // Page d'arrivée selon le rôle (super admin / pasteur : choix du compte)
       const role = result.user.role;
-      
-      if (role === 'super_admin') {
-        navigate('/select-account');
-      } else if (role === 'pasteur') {
-        navigate('/select-account');
-      } else if (role === 'superviseur_promos') {
-        navigate('/dashboard-superviseur-promos');
-      } else if (role === 'responsable_eglise') {
-        navigate('/dashboard');
-      } else if (role === 'berger' || role === 'promotions') {
-        navigate('/dashboard');
-      } else if (role === 'accueil') {
-        navigate('/visitors');
-      } else if (role === 'star' || role === 'respo_departement') {
-        navigate('/ministere-stars/dashboard');
-      } else {
-        navigate('/dashboard');
-      }
+      navigate(['super_admin', 'pasteur'].includes(role) ? '/select-account' : homePathFor(result.user));
       
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Identifiants incorrects');

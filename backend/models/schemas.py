@@ -176,6 +176,8 @@ class VisitorUpdate(BaseModel):
     formation_au_coeur_bible: Optional[bool] = None
     formation_star: Optional[bool] = None
     ejp: Optional[bool] = None
+    visit_date: Optional[str] = None
+    culte_type: Optional[str] = None
     est_disciple: Optional[str] = None  # "Oui", "En Cours", "Non"
     date_devenu_disciple: Optional[str] = None
 

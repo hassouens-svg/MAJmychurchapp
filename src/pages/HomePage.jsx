@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '../components/ui/button';
-import { Users, TrendingUp, UserCheck, Shield, Church, Heart, Star, BookOpen, QrCode, LogIn, UserPlus, ChevronRight } from 'lucide-react';
+import { Users, TrendingUp, UserCheck, Shield, Church, Heart, Star, BookOpen, QrCode, LogIn, UserPlus, ChevronRight, MapPin } from 'lucide-react';
 import ChatbotAudrey from '../components/ChatbotAudrey';
 
 const HomePage = () => {
@@ -57,12 +57,6 @@ const HomePage = () => {
       return;
     }
 
-    // EJP - Église des Jeunes Prodiges
-    if (deptId === 'ejp') {
-      navigate('/ejp');
-      return;
-    }
-
     // MPI - Ministère de la Prière et de l'Intercession
     if (deptId === 'mpi') {
       navigate('/mpi');
@@ -84,12 +78,6 @@ const HomePage = () => {
     // MINISTÈRE DES STARS - Sélecteur de ville uniquement (sans connexion)
     if (deptId === 'ministere-stars') {
       navigate('/select-ville-stars');
-      return;
-    }
-
-    // PCNC - Parcours de Croissance
-    if (deptId === 'pcnc') {
-      navigate('/pcnc');
       return;
     }
 
@@ -292,13 +280,13 @@ const HomePage = () => {
           </button>
           <button
             type="button"
-            onClick={() => navigate('/ejp')}
-            className="flex items-center gap-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-600 p-4 text-left shadow-lg transition-transform hover:-translate-y-0.5"
+            onClick={() => navigate('/trouver-ma-fi')}
+            className="flex items-center gap-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 p-4 text-left shadow-lg transition-transform hover:-translate-y-0.5"
           >
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/20"><Star className="h-5 w-5" /></div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/20"><MapPin className="h-5 w-5" /></div>
             <div>
-              <p className="font-semibold">EJP</p>
-              <p className="text-sm text-white/80">Église des Jeunes Prodiges</p>
+              <p className="font-semibold">Trouver une Famille d'Impact</p>
+              <p className="text-sm text-white/80">La plus proche de chez vous</p>
             </div>
           </button>
         </section>

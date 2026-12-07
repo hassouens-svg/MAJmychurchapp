@@ -3,7 +3,7 @@ import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { logout, getUser, getNotifications, markNotificationRead } from '../utils/api';
 import { Button } from './ui/button';
 import {
-  Home, Users, UserPlus, MapPin, BarChart3, LogOut, UserX, TrendingUp, Table, Heart, Shield, Bell,
+  Home, Users, UserPlus, MapPin, BarChart3, LogOut, UserX, TrendingUp, Heart, Shield, Bell,
   Database, ArrowLeft, Menu, LayoutGrid, Church, Map as MapIcon,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -15,10 +15,10 @@ import { cn } from '../lib/utils';
 import { getRoleLabel } from '../lib/roles';
 
 const SECTION_LABELS = {
-  promotions: 'Promotions & Accueil',
+  promotions: 'Accueil & Promotions',
   'familles-impact': "Familles d'Impact",
   evangelisation: 'Évangélisation',
-  admin: 'Administration',
+  admin: 'Pilotage',
 };
 
 /**
@@ -32,17 +32,11 @@ const buildNavItems = (user) => {
     : `/familles-impact/${city}`;
 
   return [
-    // PROMOTIONS
-    { path: '/dashboard', label: 'Dashboard Bergerie', icon: Home, roles: ['referent', 'promotions', 'berger', 'responsable_promo'], department: 'promotions' },
-    { path: '/dashboard-superviseur-promos', label: 'Dashboard Superviseur', icon: BarChart3, roles: ['superviseur_promos'], department: 'promotions' },
-    { path: '/visitors', label: 'Nouveaux Arrivants', icon: Users, roles: ['superviseur_promos', 'referent', 'accueil', 'promotions', 'berger', 'responsable_promo'], department: 'promotions' },
-    { path: '/visitors-table', label: 'Vue Tableau', icon: Table, roles: ['superviseur_promos', 'referent', 'promotions', 'berger', 'responsable_promo'], department: 'promotions' },
-    { path: '/suivi-disciples', label: 'Suivi Disciples', icon: UserPlus, roles: ['superviseur_promos', 'referent', 'promotions', 'berger', 'responsable_promo'], department: 'promotions' },
-    { path: '/reproduction', label: 'Reproduction', icon: TrendingUp, roles: ['superviseur_promos', 'referent', 'promotions', 'berger', 'responsable_promo'], department: 'promotions' },
+    // ACCUEIL & PROMOTIONS
+    { path: '/visitors', label: 'Nouveaux arrivants', icon: Users, roles: ['superviseur_promos', 'referent', 'accueil', 'promotions', 'berger', 'responsable_promo'], department: 'promotions' },
+    { path: `/promotions/${city}`, label: 'Ma promotion', icon: UserPlus, roles: ['superviseur_promos', 'referent', 'promotions', 'berger', 'responsable_promo'], department: 'promotions' },
+    { path: '/culte-stats', label: 'Statistiques des cultes', icon: BarChart3, roles: ['accueil'], department: 'promotions' },
     { path: '/referents', label: 'Bergers', icon: UserPlus, roles: ['superviseur_promos'], department: 'promotions' },
-    { path: '/analytics', label: 'Analytics Bergeries', icon: BarChart3, roles: ['superviseur_promos'], department: 'promotions' },
-    { path: '/stopped-visitors', label: 'Suivi Arrêté', icon: UserX, roles: ['superviseur_promos'], department: 'promotions' },
-    { path: '/culte-stats', label: 'Statistiques des Cultes', icon: BarChart3, roles: ['accueil', 'super_admin'], department: 'promotions' },
 
     // FAMILLES D'IMPACT
     { path: piloteFiPath, label: 'Ma Famille d\'Impact', icon: Home, roles: ['pilote_fi'], department: 'familles-impact' },
@@ -56,12 +50,14 @@ const buildNavItems = (user) => {
     // ÉVANGÉLISATION
     { path: '/dynamique-evangelisation', label: "Dynamique d'Évangélisation", icon: Heart, roles: ['responsable_evangelisation'], department: 'evangelisation' },
 
-    // ADMINISTRATION (toujours visibles pour les rôles concernés)
-    { path: '/dashboard-superadmin-complet', label: 'Dashboard Super Admin', icon: Home, roles: ['super_admin'], department: null },
-    { path: '/dashboard-pasteur', label: 'Dashboard Pasteur', icon: Home, roles: ['pasteur'], department: null },
-    { path: '/dashboard-pasteur', label: 'Dashboard', icon: Home, roles: ['responsable_eglise'], department: null },
+    // PILOTAGE (pasteur, super admin, bergers d'église)
+    { path: '/tableau-de-bord', label: 'Tableau de bord', icon: LayoutGrid, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
+    { path: '/visitors', label: 'Nouveaux arrivants', icon: Users, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
+    { path: '/culte-stats', label: 'Statistiques des cultes', icon: BarChart3, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
+    { path: '/promotions', label: 'Promotions', icon: UserPlus, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
+    { path: '/discipolat', label: 'Discipolat', icon: TrendingUp, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
+    { path: '/familles-impact', label: "Familles d'Impact", icon: Heart, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
     { path: '/cities', label: 'Villes', icon: MapPin, roles: ['super_admin', 'pasteur'], department: null },
-    { path: '/admin/bergeries', label: 'Accès Bergeries/Promos', icon: Users, roles: ['super_admin', 'pasteur'], department: null },
     { path: '/gestion-acces', label: 'Gestion des Accès', icon: Shield, roles: ['super_admin', 'responsable_eglise'], department: null },
     { path: '/affectation-responsables-secteur', label: 'Responsables de Secteurs', icon: UserPlus, roles: ['super_admin', 'superviseur_fi'], department: null },
     { path: '/admin-data', label: 'Gestion des Données', icon: Database, roles: ['super_admin'], department: null },
@@ -311,7 +307,7 @@ const Layout = ({ children }) => {
                   <SelectContent>
                     <SelectItem value="all">Toutes les villes</SelectItem>
                     {cities
-                      .filter((c) => c.name && c.name.trim() !== '')
+                      .filter((c, i, all) => c.name && c.name.trim() !== '' && all.findIndex((x) => x.name === c.name) === i)
                       .sort((a, b) => a.name.localeCompare(b.name))
                       .map((c) => (
                         <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>

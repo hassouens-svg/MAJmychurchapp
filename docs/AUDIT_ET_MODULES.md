@@ -12,6 +12,24 @@ Légende des recommandations :
 
 ---
 
+## 0. Décisions appliquées (7 décembre 2026)
+
+| Module | Décision | Ce qui a été fait |
+|---|---|---|
+| Accueil & nouveaux | On garde le formulaire d'accueil et la saisie des statistiques de culte | Pages supprimées : présences dimanche/jeudi, vue tableau/fidélisation, formations (PCNC…), commentaires, arrêt du suivi, corbeille. Nouvelle liste des nouveaux arrivants (recherche, filtres, export PDF) et fiche simplifiée (infos + modification ; la date d'arrivée recalcule la promo). |
+| Promotions | Une personne de promo s'affiche comme dans le Discipolat | Supprimé : tableaux de bord de bergerie et superviseur, présences, objectifs, reproduction, comptes rendus, présences des bergers, stratégies, accès publics par code. Nouveau : `/promotions/:ville` (12 promos, effectifs, niveaux), `/promotions/:ville/:mois` (membres, badge de niveau, statut manuel), `/promotions/personne/:id` (fiche + KPI mensuels). |
+| Discipolat, FI, Évangélisation, MPI, Stars | Gardés tels quels | Dans le Discipolat, une promotion rattachée à une famille ouvre maintenant la vue Promotions. |
+| EJP | Tout supprimer | Pages, lecteur audio, routeur `ejp.py`, case EJP du formulaire d'inscription. Les données existantes ne sont pas effacées. |
+| Tableaux de bord | Refaits | Un seul `/tableau-de-bord` : vue d'ensemble + un onglet par module (Accueil & cultes, Promotions, Discipolat, FI, Évangélisation, Prière, Stars), filtres ville et période, comparaison des églises, tableau de données sous chaque graphique. Un Berger d'église connecté ne voit que sa ville. |
+| Accès | Aucun nouvel accès ajouté | Gestion des permissions de dashboard supprimée ; les nouvelles pages Promotions et Tableau de bord sont ouvertes pour l'instant (à verrouiller lors de la définition des accès). |
+
+Les anciennes adresses (`/dashboard-pasteur`, `/bergerie/...`, `/ejp`, `/visitors-table`…) redirigent vers les nouvelles pages.
+`/dashboard` envoie chaque rôle vers sa page d'arrivée.
+
+> ⚠️ Tant que les accès ne sont pas définis, le tableau de bord (chiffres agrégés, sans nom) et les pages Promotions
+> (noms et téléphones des personnes, statut modifiable) sont consultables sans connexion, comme l'étaient déjà les
+> pages publiques de bergerie. À verrouiller en priorité au moment de la mise en place des accès.
+
 ## 1. Problèmes urgents (sécurité) — à corriger quoi qu'on décide
 
 | # | Problème | Risque | Correction proposée |

@@ -114,7 +114,8 @@ from routers.uploads import router as uploads_router
 from routers.stars import router as stars_router
 from routers.chatbot import router as chatbot_router
 from routers.bergeries import router as bergeries_router
-from routers.ejp import router as ejp_router
+from routers.promotions import router as promotions_router
+from routers.dashboard import router as dashboard_router
 from routers.discipolat import router as discipolat_router
 from routers.fi_module import router as fi_module_router
 from routers.admin_data import router as admin_data_router, run_promo_fix_migration_once, purge_events_module_once, upload_code_snapshot
@@ -132,7 +133,8 @@ api_router.include_router(uploads_router)
 api_router.include_router(stars_router)
 api_router.include_router(chatbot_router)
 api_router.include_router(bergeries_router)
-api_router.include_router(ejp_router)
+api_router.include_router(promotions_router)
+api_router.include_router(dashboard_router)
 api_router.include_router(discipolat_router)
 api_router.include_router(fi_module_router)
 api_router.include_router(admin_data_router)

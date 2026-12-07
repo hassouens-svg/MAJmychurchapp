@@ -288,11 +288,11 @@ const RegisterPage = () => {
               />
             </div>
 
-            {/* Culte 1 / Culte 2 / EJP existe déjà */}
+            {/* Culte 1 / Culte 2 */}
             <div className="space-y-2">
               <Label>Service</Label>
               <div className="space-y-2">
-                {['Culte 1', 'Culte 2', 'EJP existe déjà'].map((option) => (
+                {['Culte 1', 'Culte 2'].map((option) => (
                   <div key={option} className="flex items-center space-x-2">
                     <Checkbox
                       id={`culte-${option}`}
@@ -305,21 +305,6 @@ const RegisterPage = () => {
                     </Label>
                   </div>
                 ))}
-              </div>
-            </div>
-
-            {/* Case à cocher EJP */}
-            <div className="space-y-2">
-              <div className="flex items-center space-x-2 p-3 border rounded-lg bg-purple-50 border-purple-200">
-                <Checkbox
-                  id="ejp"
-                  checked={formData.ejp}
-                  onCheckedChange={(checked) => setFormData({...formData, ejp: checked})}
-                  data-testid="ejp-checkbox"
-                />
-                <Label htmlFor="ejp" className="font-medium cursor-pointer text-purple-900">
-                  Église des Jeunes Prodiges (EJP)
-                </Label>
               </div>
             </div>
 

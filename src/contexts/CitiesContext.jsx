@@ -24,7 +24,8 @@ export const CitiesProvider = ({ children }) => {
     
     try {
       const citiesData = await getCities();
-      setCities(citiesData);
+      // Une ville peut exister en double dans l'ancienne base : on ne garde qu'une entrée par nom
+      setCities((citiesData || []).filter((c, i, all) => all.findIndex((x) => x.name === c.name) === i));
       setLoaded(true);
     } catch (err) {
       console.error('Error loading cities:', err);

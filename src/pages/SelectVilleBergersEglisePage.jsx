@@ -36,7 +36,7 @@ const SelectVilleBergersEglisePage = () => {
   const handleAccess = () => {
     if (!selectedCity) return;
     localStorage.setItem('selected_city', selectedCity);
-    navigate(`/acces-bergers-eglise/dashboard?ville=${encodeURIComponent(selectedCity)}`);
+    navigate(`/tableau-de-bord?ville=${encodeURIComponent(selectedCity)}`);
   };
 
   if (loading) {

@@ -71,7 +71,7 @@ const SelectVillePage = () => {
     
     // Pour les autres rôles, rediriger directement
     if (user && user.role === 'responsable_eglise') {
-      navigate('/dashboard-superadmin-complet');
+      navigate(`/tableau-de-bord?ville=${encodeURIComponent(cityName)}`);
     } else if (department === 'familles-impact') {
       navigate('/familles-impact/dashboard');
     } else {

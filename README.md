@@ -2,15 +2,17 @@
 
 Refonte de l'application de gestion d'église d'**Impact Centre Chrétien Bourgogne-Franche-Comté & Italie**
 (accueil des nouveaux, promotions / bergeries, discipolat, Familles d'Impact, évangélisation, MPI,
-Ministère des Stars, EJP, statistiques et tableaux de bord).
+Ministère des Stars, statistiques et tableau de bord).
 
-Le module **MyEventChurch** (événements, RSVP, projets) a été retiré.
+Les modules **MyEventChurch** (événements, RSVP, projets) et **EJP** ont été retirés.
+Les décisions de simplification sont détaillées dans `docs/AUDIT_ET_MODULES.md` (section 0).
 
 ## Structure
 
 | Dossier | Contenu |
 |---|---|
-| `src/` | Application React 19 (Vite, Tailwind, shadcn/ui) — 89 pages |
+| `src/` | Application React 19 (Vite, Tailwind, shadcn/ui, recharts) |
+| `src/lib/dashboard/` | Calculs du tableau de bord (fonctions pures, réutilisables avec Supabase) |
 | `public/` | Logo, manifeste PWA, PDF de sujets de prière, service worker Firebase |
 | `backend/` | API FastAPI actuelle (MongoDB) — conservée pour fonctionner pendant la migration |
 | `supabase/migrations/` | Schéma Supabase (1 table par collection, données en JSONB, RLS activé) |
@@ -52,4 +54,6 @@ L'import est relançable sans doublon. Les identifiants d'origine sont conservé
   liens de menu vers des pages inexistantes, plantage de « Vue Évangélisation », page blanche « Sélection département »,
   plantage du département Stars sans accès, erreurs 500 des statistiques de culte, jetons de connexion sans expiration,
   messages d'erreur de connexion en anglais, en-têtes de pages qui débordaient sur mobile.
+- Nouveau **tableau de bord** unique (Pasteur, Super Admin, Bergers d'église) avec un onglet d'analyse par module.
+- **Promotions** présentées comme le Discipolat (niveaux, statut manuel, KPI mensuels) ; accueil simplifié.
 - Suppression des scripts de suivi d'Emergent (PostHog, visual-edits) et des ressources hébergées chez Emergent.

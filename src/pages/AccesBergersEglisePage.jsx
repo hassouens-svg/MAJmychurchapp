@@ -59,7 +59,7 @@ const AccesBergersEglisePage = () => {
       localStorage.setItem('selected_department', 'promotions');
       
       // Rediriger directement vers le dashboard complet
-      navigate('/dashboard-superadmin-complet');
+      navigate('/tableau-de-bord');
     } catch (error) {
       console.log('Error in AccesBergersEglisePage.handleLogin');
       toast.error(error.response?.data?.detail || 'Identifiants incorrects');

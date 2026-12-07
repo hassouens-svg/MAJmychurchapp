@@ -154,7 +154,7 @@ const SelectAccountPage = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           <Card 
             className="cursor-pointer hover:scale-105 transition-all duration-300 bg-gradient-to-br from-indigo-600 to-blue-700 shadow-lg hover:shadow-indigo-500/50 border-0 group"
-            onClick={() => navigate('/dashboard-superadmin-complet')}
+            onClick={() => navigate('/tableau-de-bord')}
           >
             <CardContent className="p-8 text-center">
               <div className="w-20 h-20 mx-auto mb-4 rounded-2xl bg-white/20 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">

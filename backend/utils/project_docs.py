@@ -195,16 +195,6 @@ contacts récoltés.
 - **Remontées** / suggestions anonymes lues par pasteur et super admin.""",
     },
     {
-        "slug": "ejp",
-        "nom": "EJP — Église des Jeunes Prodiges",
-        "routers": ["ejp.py"],
-        "pages": ["EJPPage", "EJPCultesPage", "EJPPlanningExhortationPage"],
-        "collections": ["ejp_cultes", "ejp_planning_exhortation"],
-        "description": """Espace jeunesse.
-- **Cultes** EJP avec fichier audio (lecture en streaming, requêtes Range).
-- **Planning des exhortations** (date, orateur, thème) modifiable.""",
-    },
-    {
         "slug": "cultes-statistiques",
         "nom": "Statistiques de culte & analytics",
         "routers": ["analytics.py", "cities.py"],
