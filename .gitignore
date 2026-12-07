@@ -1,0 +1,27 @@
+# Dépendances / build
+node_modules/
+dist/
+.vite/
+
+# Environnement (secrets)
+.env
+.env.*
+!.env.example
+backend/.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Données exportées (données personnelles : ne jamais versionner)
+*.json.bak
+export_complet_*.json
+database_backup*.json
+data/
+
+# Divers
+.DS_Store
+*.log
+backend/uploads/

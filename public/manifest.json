@@ -1,0 +1,27 @@
+{
+  "name": "MyChurchApp",
+  "short_name": "MyChurchApp",
+  "description": "Application de gestion pour Impact Centre Chrétien",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2b1a5e",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/logo-icc.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo-icc.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "social"],
+  "scope": "/",
+  "gcm_sender_id": "673228594584"
+}
