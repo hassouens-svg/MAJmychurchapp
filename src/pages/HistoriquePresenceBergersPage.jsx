@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { getUser, getReferents } from '../utils/api';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -132,6 +132,8 @@ const HistoriquePresenceBergersPage = () => {
       setLoading(false);
     }
   };
+
+  if (!user) return <Navigate to="/login" replace />;
 
   return (
     <Layout>

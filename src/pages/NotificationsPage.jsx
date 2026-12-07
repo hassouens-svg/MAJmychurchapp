@@ -67,7 +67,7 @@ const NotificationsPage = () => {
         }
       });
       const data = await response.json();
-      setNotifications(data);
+      setNotifications(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Error loading notifications:', error);
     }

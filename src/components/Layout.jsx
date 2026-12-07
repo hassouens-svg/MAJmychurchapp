@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { logout, getUser, getNotifications, markNotificationRead } from '../utils/api';
 import { Button } from './ui/button';
 import {
@@ -256,6 +256,9 @@ const Layout = ({ children }) => {
     onNavigate: (p) => navigate(p),
     onLogout: logout,
   };
+
+  // Pages internes : sans session, retour à la connexion (au lieu d'une page qui plante)
+  if (!user) return <Navigate to="/login" replace state={{ returnTo: location.pathname + location.search }} />;
 
   return (
     <div className="min-h-screen bg-background">

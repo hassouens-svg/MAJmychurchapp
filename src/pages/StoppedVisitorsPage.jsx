@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { getStoppedVisitors, getUser, getReferents } from '../utils/api';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -94,7 +94,7 @@ const StoppedVisitorsPage = () => {
     let filtered = [...visitors];
 
     // Filter by city for superviseur_promos
-    if (user.role === 'superviseur_promos') {
+    if (user?.role === 'superviseur_promos') {
       filtered = filtered.filter(v => v.city === user.city);
     }
 
@@ -134,6 +134,8 @@ const StoppedVisitorsPage = () => {
       </Layout>
     );
   }
+
+  if (!user) return <Navigate to="/login" replace />;
 
   return (
     <Layout>
