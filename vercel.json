@@ -1,3 +1,9 @@
 {
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "functions": {
+    "api/index.py": { "includeFiles": "backend/**", "excludeFiles": "backend/**/__pycache__/**", "maxDuration": 60 }
+  },
+  "rewrites": [
+    { "source": "/api/((?!gate/|settings/).*)", "destination": "/api/index" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }

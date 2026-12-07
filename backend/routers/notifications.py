@@ -13,8 +13,6 @@ import urllib.parse
 import logging
 import os
 import requests
-import firebase_admin
-from firebase_admin import credentials, messaging
 logger = logging.getLogger(__name__)
 from models.schemas import Notification, NotificationCreate
 

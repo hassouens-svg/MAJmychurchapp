@@ -12,7 +12,6 @@ from uuid import uuid4
 import urllib.parse
 import logging
 import io
-import pandas as pd
 logger = logging.getLogger(__name__)
 from models.schemas import CulteStats, CulteStatsCreate, CulteStatsUpdate
 
@@ -141,12 +140,18 @@ async def export_excel(current_user: dict = Depends(get_current_user)):
             "Arrêté par": v.get("stopped_by", ""),
         })
     
-    df = pd.DataFrame(data)
-    
-    # Create Excel file in memory
+    # Fichier Excel en mémoire
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Visiteurs'
+    if data:
+        headers = list(data[0].keys())
+        ws.append(headers)
+        for row in data:
+            ws.append([row.get(h) for h in headers])
     output = io.BytesIO()
-    with pd.ExcelWriter(output, engine='openpyxl') as writer:
-        df.to_excel(writer, index=False, sheet_name='Visiteurs')
+    wb.save(output)
     output.seek(0)
     
     return StreamingResponse(

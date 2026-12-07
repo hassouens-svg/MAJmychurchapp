@@ -5,7 +5,6 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
-from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 import warnings
@@ -14,9 +13,6 @@ from pathlib import Path
 
 from utils.database import db, client
 
-# Firebase FCM configuration
-import firebase_admin
-from firebase_admin import credentials
 
 # Suppress warnings
 warnings.filterwarnings('ignore', message='.*bcrypt.*')
@@ -147,6 +143,8 @@ app.include_router(api_router)
 @app.on_event("startup")
 async def startup_initialize_cities():
     """Initialize cities automatically on startup"""
+    if os.environ.get("VERCEL"):  # fonctions sans état : pas de tâche au démarrage
+        return
     try:
         print("Initializing cities system...")
         await db.command("ping")
@@ -202,6 +200,8 @@ async def startup_initialize_cities():
 
 @app.on_event("startup")
 async def startup_fix_promo_months():
+    if os.environ.get("VERCEL"):
+        return
     try:
         await run_promo_fix_migration_once()
         await purge_events_module_once()

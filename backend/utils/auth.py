@@ -45,8 +45,43 @@ def is_superviseur(user: dict) -> bool:
     return user.get("role") in ["superviseur_promos", "superviseur_fi"]
 
 
+# Session ouverte par la page de connexion unique (api/_gate.js) : jeton signé HMAC-SHA256 avec GATE_SECRET.
+GATE_SESSION_USER = {
+    "id": "session-globale",
+    "username": "ICC BFC-Italie",
+    "role": "super_admin",
+    "city": "Dijon",
+    "is_session_globale": True,
+}
+
+
+def verify_gate_token(token: str):
+    import base64
+    import hashlib
+    import hmac
+    import json
+    import time
+
+    secret = os.environ.get("GATE_SECRET")
+    if not secret or not isinstance(token, str) or token.count(".") != 1:
+        return None
+    body, sig = token.split(".")
+    expected = base64.urlsafe_b64encode(hmac.new(secret.encode(), body.encode(), hashlib.sha256).digest()).decode().rstrip("=")
+    if not hmac.compare_digest(expected, sig):
+        return None
+    try:
+        payload = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
+    except Exception:
+        return None
+    if payload.get("k") != "session" or not payload.get("exp") or payload["exp"] <= time.time() * 1000:
+        return None
+    return payload
+
+
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
     from utils.database import db
+    if verify_gate_token(credentials.credentials):
+        return dict(GATE_SESSION_USER)
     try:
         token = credentials.credentials
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])

@@ -9,7 +9,10 @@
  *
  * Utilisation :
  *   node scripts/import-mongo-export.mjs <fichier.json> --dry-run
- *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… node scripts/import-mongo-export.mjs <fichier.json>
+ *   SUPABASE_URL=… SUPABASE_SECRET_KEY=… node scripts/import-mongo-export.mjs <fichier.json>
+ *
+ * Prérequis : avoir exécuté supabase/migrations/20261208000000_fonctions_application.sql
+ * (les tables manquantes sont créées automatiquement).
  *
  * Options :
  *   --dry-run            analyse le fichier et affiche ce qui serait importé, sans rien écrire
@@ -104,47 +107,44 @@ async function main() {
     let invalid = 0;
     for (const d of docs) { const r = toRow(d); if (r) rows.push(r); else invalid++; }
     const unique = new Map(rows.map((r) => [r.id, r]));
-    plan.push({ name, status: KNOWN.has(name) ? 'à importer' : 'NOUVELLE TABLE NÉCESSAIRE', docs: docs.length, rows: [...unique.values()], invalid, duplicates: rows.length - unique.size });
+    plan.push({ name, status: KNOWN.has(name) ? 'à importer' : 'à importer (nouvelle table)', docs: docs.length, rows: [...unique.values()], invalid, duplicates: rows.length - unique.size });
   }
 
   console.log(`\nFichier : ${args.file}`);
   console.table(plan.map(({ rows, ...p }) => ({ ...p, lignes: rows ? rows.length : 0 })));
-
-  const unknown = plan.filter((p) => p.status === 'NOUVELLE TABLE NÉCESSAIRE');
-  if (unknown.length) {
-    console.warn(`\n⚠️  Collections absentes du schéma : ${unknown.map((u) => u.name).join(', ')}`);
-    console.warn('   Ajoutez-les à scripts/collections.json et à une migration avant l\'import réel.');
-  }
 
   if (args.dryRun) {
     console.log('\nMode --dry-run : rien n\'a été écrit.');
     return;
   }
 
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
-    console.error('\nDéfinissez SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY (clé service_role, à ne jamais exposer côté navigateur).');
+    console.error('\nDéfinissez SUPABASE_URL et SUPABASE_SECRET_KEY (clé secrète, à ne jamais exposer côté navigateur).');
     process.exit(1);
   }
-  if (unknown.length) process.exit(1);
-
-  const { createClient } = await import('@supabase/supabase-js');
-  const supabase = createClient(url, key, { auth: { persistSession: false } });
+  const headers = { apikey: key, 'Content-Type': 'application/json', ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}) };
+  const rpc = async (fn, body) => {
+    const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(`${fn} ${r.status} : ${(await r.text()).slice(0, 300)}`);
+    return r.json();
+  };
 
   for (const p of plan) {
     if (!p.rows) continue;
     let done = 0;
     for (let i = 0; i < p.rows.length; i += BATCH) {
-      const chunk = p.rows.slice(i, i + BATCH);
-      const { error } = await supabase.from(p.name).upsert(chunk, { onConflict: 'id' });
-      if (error) {
-        console.error(`❌ ${p.name} (lot ${i / BATCH + 1}) : ${error.message}`);
+      const chunk = p.rows.slice(i, i + BATCH).map((r) => [r.id, r.data]);
+      try {
+        await rpc('mca_upsert', { tbl: p.name, rows: chunk });
+      } catch (e) {
+        console.error(`❌ ${p.name} (lot ${i / BATCH + 1}) : ${e.message}`);
         process.exit(1);
       }
       done += chunk.length;
     }
-    const { count } = await supabase.from(p.name).select('id', { count: 'exact', head: true });
+    const count = (await rpc('mca_find', { tbl: p.name, crit: {} })).length;
     const ok = count >= p.rows.length;
     console.log(`${ok ? '✅' : '⚠️ '} ${p.name} : ${done} importés, ${count} en base`);
   }

@@ -35,13 +35,26 @@ cd backend && pip install -r requirements.txt && uvicorn server:app --port 8001
 Variables : voir `.env.example` (frontend) et `backend/.env.example`.
 `VITE_BACKEND_URL` vide = même domaine.
 
-## Importer les données (Supabase)
+## Base de données : Supabase
 
-1. Appliquer la migration `supabase/migrations/*.sql` sur le projet Supabase.
-2. Vérifier le fichier sans rien écrire :
+Le serveur FastAPI (dossier `backend/`) est publié sur Vercel par `api/index.py` et stocke ses données dans Supabase.
+Chaque collection de l'ancienne base MongoDB est une table (`id`, `ville`, document complet en `data` JSONB).
+La couche `backend/utils/docstore.py` garde l'API de Motor : les routeurs n'ont pas changé.
+
+Mise en place (une seule fois) :
+
+1. Supabase → SQL Editor : exécuter `supabase/migrations/20261208000000_fonctions_application.sql`.
+2. Vercel → Settings → Environment Variables : `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (clé secrète du projet),
+   `SECRET_KEY`, `GATE_EMAIL`, `GATE_PASSWORD`, `GATE_SECRET`.
+
+Sans `SUPABASE_URL`, le serveur utilise encore MongoDB (`MONGO_URL`) pour le développement local.
+
+## Importer les données
+
+1. Vérifier le fichier sans rien écrire :
    `npm run import:data -- export_complet.json --dry-run`
-3. Importer (clé **service_role**, jamais dans le navigateur) :
-   `SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… npm run import:data -- export_complet.json`
+2. Importer (clé secrète, jamais dans le navigateur) :
+   `SUPABASE_URL=… SUPABASE_SECRET_KEY=… npm run import:data -- export_complet.json`
 
 L'import est relançable sans doublon. Les identifiants d'origine sont conservés, et les mots de passe
 (bcrypt) aussi : les utilisateurs existants gardent leurs accès.

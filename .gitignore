@@ -26,3 +26,4 @@ data/
 *.log
 backend/uploads/
 .dev-settings.json
+__pycache__/
