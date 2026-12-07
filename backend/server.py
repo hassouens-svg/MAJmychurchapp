@@ -112,7 +112,6 @@ from routers.evangelisation import router as evangelisation_router
 from routers.notifications import router as notifications_router
 from routers.uploads import router as uploads_router
 from routers.stars import router as stars_router
-from routers.chatbot import router as chatbot_router
 from routers.bergeries import router as bergeries_router
 from routers.promotions import router as promotions_router
 from routers.dashboard import router as dashboard_router
@@ -131,7 +130,6 @@ api_router.include_router(evangelisation_router)
 api_router.include_router(notifications_router)
 api_router.include_router(uploads_router)
 api_router.include_router(stars_router)
-api_router.include_router(chatbot_router)
 api_router.include_router(bergeries_router)
 api_router.include_router(promotions_router)
 api_router.include_router(dashboard_router)

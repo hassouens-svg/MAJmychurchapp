@@ -50,6 +50,14 @@ function captchaSvg(text) {
   return `${out}</svg>`;
 }
 
+/** Session valide d'après l'en-tête Authorization (Bearer), sinon null. */
+export function readSession(headers = {}, env = process.env) {
+  if (!env.GATE_SECRET) return null;
+  const auth = headers.authorization || headers.Authorization || '';
+  const p = verify(env.GATE_SECRET, auth.replace(/^Bearer\s+/i, ''));
+  return p && p.k === 'session' ? p : null;
+}
+
 /** @returns {{status:number, body:object}} */
 export async function handleGate(action, { method, headers = {}, body = {} }, env = process.env) {
   const secret = env.GATE_SECRET;
@@ -76,9 +84,8 @@ export async function handleGate(action, { method, headers = {}, body = {} }, en
   }
 
   if (action === 'verify' && method === 'GET') {
-    const auth = headers.authorization || headers.Authorization || '';
-    const p = verify(secret, auth.replace(/^Bearer\s+/i, ''));
-    return p && p.k === 'session' ? { status: 200, body: { ok: true, exp: p.exp } } : { status: 401, body: { ok: false } };
+    const p = readSession(headers, env);
+    return p ? { status: 200, body: { ok: true, exp: p.exp } } : { status: 401, body: { ok: false } };
   }
 
   return { status: 404, body: { detail: 'Introuvable' } };

@@ -23,7 +23,6 @@ les autres rôles ne voient que leur ville.
 - **Authentification** : JWT maison (`utils/auth.py`), mots de passe hashés bcrypt. Accès publics par code pour les
   bergeries et certains plannings.
 - **Fichiers / images** : stockage objet Emergent (`utils/storage.py`), servis par `GET /api/uploads/{filename}`.
-- **IA** : assistante « Audrey » (chatbot) via la clé universelle Emergent.
 - **Notifications push** : Firebase Cloud Messaging (`public/firebase-messaging-sw.js`).
 - **SMS** : Brevo (clé API à fournir).
 - **Confidentialité** : site non indexé (`robots.txt`, balises `noindex`).
@@ -232,12 +231,11 @@ contacts récoltés.
     },
     {
         "slug": "notifications-assistant",
-        "nom": "Notifications & assistante Audrey",
-        "routers": ["notifications.py", "chatbot.py"],
+        "nom": "Notifications",
+        "routers": ["notifications.py"],
         "pages": ["NotificationsPage"],
         "collections": ["notifications", "fcm_tokens"],
-        "description": """- Notifications internes (lues / non lues) et notifications push Firebase programmées par le super admin, ciblées par rôle / module.
-- Assistante virtuelle **Audrey** (chatbot) qui connaît les modules de l'application, avec session de conversation.""",
+        "description": """- Notifications internes (lues / non lues) et notifications push Firebase programmées par le super admin, ciblées par rôle / module.""",
     },
     {
         "slug": "administration-donnees",

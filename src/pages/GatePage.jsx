@@ -47,7 +47,7 @@ export default function GatePage({ onOpen }) {
       <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[520px] -translate-x-1/2 rounded-full bg-[hsl(var(--primary)/0.10)] blur-3xl" />
       <main className="relative w-full max-w-[400px] animate-fade-in-up">
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="logo-orbit mb-6"><div className="logo-disc"><img src="/logo-icc.png" alt="Impact Centre Chrétien" /></div></div>
+          <img src="/logo-icc.png" alt="Impact Centre Chrétien" className="logo-blend card mb-6" />
           <h1 className="text-[28px] font-semibold tracking-tight text-slate-900">MyChurchApp</h1>
           <p className="mt-1.5 text-[15px] text-slate-500">Application web de gestion d'église</p>
         </div>

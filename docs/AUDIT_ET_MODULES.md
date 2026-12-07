@@ -21,6 +21,8 @@ Légende des recommandations :
 | Discipolat, FI, Évangélisation, MPI, Stars | Gardés tels quels | Dans le Discipolat, une promotion rattachée à une famille ouvre maintenant la vue Promotions. |
 | EJP | Tout supprimer | Pages, lecteur audio, routeur `ejp.py`, case EJP du formulaire d'inscription. Les données existantes ne sont pas effacées. |
 | Tableaux de bord | Refaits | Un seul `/tableau-de-bord` : vue d'ensemble + un onglet par module (Accueil & cultes, Promotions, Discipolat, FI, Évangélisation, Prière, Stars), filtres ville et période, comparaison des églises, tableau de données sous chaque graphique. Un Berger d'église connecté ne voit que sa ville. |
+| Assistante Audrey | Supprimée | Bulle de discussion, routeur `chatbot.py` et dépendance `emergentintegrations` retirés. |
+| Page des modules | Simplifiée | Cartes compactes, raccourcis (My Presents, inscription, trouver une FI) retirés de l'accueil (les pages existent toujours), logo carré sans cercle. Le texte du bandeau défilant est modifiable par le super administrateur (crayon à droite du bandeau ; stockage Vercel Blob). |
 | Accès | Aucun nouvel accès ajouté | Gestion des permissions de dashboard supprimée ; les nouvelles pages Promotions et Tableau de bord sont ouvertes pour l'instant (à verrouiller lors de la définition des accès). |
 
 Les anciennes adresses (`/dashboard-pasteur`, `/bergerie/...`, `/ejp`, `/visitors-table`…) redirigent vers les nouvelles pages.
@@ -83,7 +85,7 @@ Les anciennes adresses (`/dashboard-pasteur`, `/bergerie/...`, `/ejp`, `/visitor
 | ☐ | **Stratégies bergerie** (`/bergeries/strategies`) | Page de texte statique : utile ? |
 | ☐ | **Introduction FI** (`/introduction-fi`) | Page de présentation : garder ? (ses images sont hébergées chez Emergent et vont disparaître) |
 | ☐ | **Notifications push Firebase** | Utilisées réellement ? Sinon on garde seulement les notifications internes |
-| ☐ | **Assistante Audrey** (chatbot) | Utilisée ? Elle dépend de la clé IA d'Emergent : il faudra la rebrancher (Claude ou autre) ou la retirer |
+| ☑ | **Assistante Audrey** (chatbot) | Supprimée (décembre 2026) |
 | ☐ | **SMS Brevo** | Utilisé ? (clé payante) |
 | ☐ | **My Presents** (badgeage QR des Stars) | Utilisé le dimanche ? |
 
@@ -189,10 +191,9 @@ Les anciennes adresses redirigent vers les nouvelles, donc les liens partagés s
 - Le Super Admin crée, bloque, réinitialise et exporte les comptes.
 - **Migration** : les mots de passe actuels sont conservés tels quels, personne n'a à les changer.
 
-### 4.12 Notifications & assistante Audrey
+### 4.12 Notifications
 
 - Notifications internes (lues / non lues) et push Firebase programmées.
-- Audrey : chatbot qui répond aux questions sur l'application (à rebrancher ou retirer, voir section 2).
 
 ### 4.13 Administration des données
 
@@ -205,4 +206,4 @@ Les anciennes adresses redirigent vers les nouvelles, donc les liens partagés s
 
 - **Photos des visiteurs et audios EJP** : stockés chez Emergent. Il faut les télécharger tant que l'ancienne application tourne.
 - **4 images de la page « Introduction FI »** : hébergées chez Emergent (accès bloqué depuis ici). Il faut me les envoyer.
-- **Clés** : Firebase, Brevo, IA d'Audrey, à recréer ou à transférer.
+- **Clés** : Firebase, Brevo, à recréer ou à transférer.

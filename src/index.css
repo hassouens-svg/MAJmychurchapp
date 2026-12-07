@@ -142,28 +142,20 @@
   main { padding: 0 !important; }
 }
 
-/* ---- Logo ICC dans un cercle, anneau lumineux en rotation douce ---- */
-.logo-orbit {
-  position: relative; display: grid; place-items: center;
-  width: 108px; height: 108px; border-radius: 9999px; padding: 3px;
-  background: conic-gradient(from 0deg, hsl(var(--primary)), #a78bfa, #f0abfc, #fbbf24, hsl(var(--primary)));
-  animation: orbit-spin 8s linear infinite;
-  box-shadow: 0 18px 40px -12px hsl(var(--primary) / 0.45);
+/* ---- Logo ICC (carré) fondu dans le décor ---- */
+.logo-blend {
+  display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 24%;
+  /* bords adoucis : le carré violet se fond dans le fond de la page */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent),
+    linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent),
+    linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
+  mask-composite: intersect;
+  animation: logo-float 6s ease-in-out infinite;
 }
-.logo-orbit .logo-disc {
-  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 9999px; overflow: hidden;
-  background: #fff; padding: 3px;
-  animation: orbit-spin 8s linear infinite reverse; /* le logo reste droit */
-}
-.logo-orbit img {
-  width: 100%; height: 100%; object-fit: cover; border-radius: 9999px;
-  animation: logo-breathe 4s ease-in-out infinite;
-}
-.logo-orbit.sm .logo-disc { padding: 1.5px; }
-.logo-orbit.sm { width: 44px; height: 44px; padding: 2px; box-shadow: 0 6px 16px -6px hsl(var(--primary) / 0.5); }
-.logo-orbit.lg { width: 132px; height: 132px; padding: 4px; }
-@keyframes orbit-spin { to { transform: rotate(360deg); } }
-@keyframes logo-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
-@media (prefers-reduced-motion: reduce) {
-  .logo-orbit, .logo-orbit .logo-disc, .logo-orbit img { animation: none; }
-}
+.logo-blend.sm { width: 40px; height: 40px; -webkit-mask-image: none; mask-image: none; border-radius: 11px; animation: none; }
+.logo-blend.lg { width: 124px; height: 124px; }
+.logo-blend.card { -webkit-mask-image: none; mask-image: none; border-radius: 22px; box-shadow: 0 18px 40px -16px rgba(60, 20, 150, 0.45); }
+@keyframes logo-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .logo-blend { animation: none; } }
