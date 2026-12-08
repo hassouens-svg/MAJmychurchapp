@@ -5,6 +5,7 @@ import VilleDirecte from './components/VilleDirecte';
 import CompteRequis, { ROLES } from './components/CompteRequis';
 import RoleHome from './components/RoleHome';
 import AccessGate from './components/AccessGate';
+import { SuiviUsage } from './lib/usage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 /** Une fois connecté au compte superadmin, retour à l'accueil (boutons d'administration en haut). */
@@ -15,6 +16,11 @@ import { AuthProvider } from './contexts/AuthContext';
 const HomePage = lazy(() => import('./pages/HomePage'));
 const ImportFichiersPage = lazy(() => import('./pages/ImportFichiersPage'));
 const JournauxPage = lazy(() => import('./pages/JournauxPage'));
+const UtilisationPage = lazy(() => import('./pages/UtilisationPage'));
+const FidelesPage = lazy(() => import('./pages/FidelesPage'));
+const MatriceCompetencesPage = lazy(() => import('./pages/MatriceCompetencesPage'));
+const MatriceFormulairePage = lazy(() => import('./pages/MatriceFormulairePage'));
+const MatriceGestionPage = lazy(() => import('./pages/MatriceGestionPage'));
 const StarsPlanningPage = lazy(() => import('./pages/StarsPlanningPage'));
 const StarsAgendaPage = lazy(() => import('./pages/StarsAgendaPage'));
 const FIAffectationsPage = lazy(() => import('./pages/FIAffectationsPage'));
@@ -92,6 +98,7 @@ function App() {
       <CitiesProvider>
         <SelectedCityProvider>
         <BrowserRouter>
+        <SuiviUsage />
         <Suspense fallback={<PageLoader />}>
         <AccessGate>
         <Routes>
@@ -180,6 +187,11 @@ function App() {
           
           {/* Database Explorer - Super Admin Only */}
           <Route path="/admin/database" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Base de données"><DatabaseExplorerPage /></CompteRequis>} />
+          <Route path="/utilisation" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Utilisation de l'application"><UtilisationPage /></CompteRequis>} />
+          <Route path="/fideles" element={<CompteRequis roles={ROLES.BERGERS} titre="Base des fidèles"><FidelesPage /></CompteRequis>} />
+          <Route path="/matrice-competences" element={<MatriceCompetencesPage />} />
+          <Route path="/matrice-competences/ajouter" element={<MatriceFormulairePage />} />
+          <Route path="/matrice-competences/gestion" element={<CompteRequis roles={ROLES.BERGERS} titre="Gestion de la Matrice de compétence"><MatriceGestionPage /></CompteRequis>} />
           <Route path="/journaux" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Journaux"><JournauxPage /></CompteRequis>} />
           <Route path="/espace-superadmin" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Espace superadmin"><EspaceSuperadmin /></CompteRequis>} />
           <Route path="/import-donnees" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Import de fichiers"><ImportFichiersPage /></CompteRequis>} />

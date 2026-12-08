@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  BookOpen, Heart, LogOut, MapPin, ScrollText, Shield, Star, TrendingUp, UserCheck, UserPlus, Users, UploadCloud, UserCog,
+  Activity, BookOpen, Heart, Sparkles, LogOut, MapPin, ScrollText, Shield, Star, TrendingUp, UserCheck, UserPlus, Users, UploadCloud, UserCog,
 } from 'lucide-react';
 import { logout } from '../utils/api';
 import { changeCity, currentAccount, gateInfo, leaveAccount } from '../lib/session';
@@ -13,8 +13,8 @@ const HomePage = () => {
   const compte = currentAccount();
   const acces = gateInfo();
   const villeAcces = acces?.acces === 'ville' ? acces.ville : null;
-  // Modifier le bandeau demande un vrai compte super admin, pas seulement l'accès commun
-  const isSuperAdmin = compte?.role === 'super_admin';
+  // Administrateur : l'accès complet de la porte d'entrée, ou un compte super administrateur
+  const isSuperAdmin = compte ? compte.role === 'super_admin' : acces?.acces === 'complet';
 
   // Cacher le splash screen dès que la page est montée
   React.useEffect(() => {
@@ -64,10 +64,11 @@ const HomePage = () => {
     { id: 'promotions', path: '/bergeries', title: 'Promotions & Discipolat', icon: TrendingUp, tone: 'from-purple-400 to-purple-600' },
     { id: 'familles-impact', path: '/familles-impact', title: "Familles d'Impact", text: 'Gestion des cellules de prière et suivi des membres', icon: Users, tone: 'from-green-400 to-green-600' },
     { id: 'mpi', path: '/mpi', title: 'MPI', sub: 'Ministère de la Prière', text: 'Programmes et planning de prière', icon: BookOpen, tone: 'from-amber-400 to-orange-600' },
-    { id: 'tableau-de-bord', path: '/tableau-de-bord', title: 'Tableau de bord', text: 'Tableau de bord Pasteur et Super Admin', icon: Shield, tone: 'from-red-400 to-red-600' },
+    { id: 'tableau-de-bord', path: '/tableau-de-bord', title: 'Tableau de bord', text: 'Direction : tous les modules, base des fidèles', icon: Shield, tone: 'from-red-400 to-red-600' },
     { id: 'bergers-eglise', path: '/select-ville-bergers-eglise', title: "Accès Bergers d'Église", text: "Responsables d'Église - Gestion complète de votre ville", icon: Shield, tone: 'from-fuchsia-400 to-pink-600' },
     { id: 'evangelisation', path: '/dynamique-evangelisation', title: "Dynamique d'Évangélisation", text: "Enregistrement des activités d'évangélisation", icon: Heart, tone: 'from-rose-400 to-pink-600' },
     { id: 'ministere-stars', path: '/select-ville-stars', title: 'Ministère des STARS', text: "Suivi et bien-être des stars de l'église", icon: Star, tone: 'from-yellow-400 to-orange-500' },
+    { id: 'matrice', path: '/matrice-competences', title: 'Matrice de compétence', text: "Les métiers et talents de l'église", icon: Sparkles, tone: 'from-teal-400 to-cyan-600' },
     // Accès ville : modules uniquement ; le tableau de bord passe par « Accès Bergers d'Église » avec un compte
   ].filter((d) => !(villeAcces && !compte && d.id === 'tableau-de-bord'));
 
@@ -90,10 +91,14 @@ const HomePage = () => {
               <MapPin className="h-4 w-4" /><span>{villeAcces}</span><span className="hidden text-white/60 sm:inline">· changer</span>
             </button>
           )}
-          {compte && (
+          {(compte || isSuperAdmin) && (
             <>
               {isSuperAdmin && (
                 <>
+                  <button type="button" onClick={() => navigate('/utilisation')} title="Fréquentation, fonctions utilisées, erreurs"
+                    className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
+                    <Activity className="h-4 w-4" /><span className="hidden md:inline">Utilisation</span>
+                  </button>
                   <button type="button" onClick={() => navigate('/journaux')} title="Journal des connexions et modifications"
                     className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
                     <ScrollText className="h-4 w-4" /><span className="hidden md:inline">Journaux</span>
@@ -104,10 +109,12 @@ const HomePage = () => {
                   </button>
                 </>
               )}
+              {compte && (
               <button type="button" onClick={() => leaveAccount('/')} title="Quitter ce compte (l'application reste ouverte)"
                 className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
                 <UserCog className="h-4 w-4" /><span className="hidden sm:inline">{compte.username} · quitter</span>
               </button>
+              )}
             </>
           )}
           <button type="button" onClick={logout}
@@ -166,7 +173,6 @@ const HomePage = () => {
           </p>
           <p className="text-xs text-white/45">
             © {new Date().getFullYear()} ICC BFC-Italie
-            {!compte && <> · <button type="button" onClick={() => navigate('/espace-superadmin')} className="underline-offset-2 hover:text-white/80 hover:underline">Espace superadmin</button></>}
           </p>
         </div>
       </footer>

@@ -51,8 +51,10 @@ export default function GatePage({ onOpen }) {
       if (!r.ok) { setError(data.detail || 'Connexion impossible.'); loadCaptcha(); return; }
       openLoginSession(data.token);
       onOpen?.();
-      // Rechargement complet : villes, filtres et menus repartent de l'accès choisi
-      window.location.reload();
+      // Rechargement complet : villes, filtres et menus repartent de l'accès choisi.
+      // Accès complet (pasteur, direction) : directement le tableau de bord, toutes villes.
+      if (data.acces === 'complet') window.location.href = '/tableau-de-bord';
+      else window.location.reload();
     } catch { setError('Connexion impossible. Vérifiez votre réseau.'); } finally { setLoading(false); }
   };
 

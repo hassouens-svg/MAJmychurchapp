@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../co
 import { Checkbox } from '../components/ui/checkbox';
 import { toast } from 'sonner';
 import { formatCityWithCountry } from '../utils/cityUtils';
+import MatriceChamps, { MATRICE_EXPLICATION, MATRICE_VIDE, corpsMatrice, erreurMatrice } from '../components/matrice/MatriceChamps';
 
 const RecensementStarsPage = () => {
   const navigate = useNavigate();
@@ -20,6 +21,9 @@ const RecensementStarsPage = () => {
   });
   const [loading, setLoading] = useState(false);
   const [cities, setCities] = useState([]);
+  // Rubrique facultative « Matrice de compétence »
+  const [avecMatrice, setAvecMatrice] = useState(false);
+  const [matrice, setMatrice] = useState(MATRICE_VIDE);
 
   React.useEffect(() => {
     loadCities();
@@ -118,6 +122,11 @@ const RecensementStarsPage = () => {
       return;
     }
 
+    if (avecMatrice) {
+      const m = erreurMatrice(matrice);
+      if (m) { toast.error(m); return; }
+    }
+
     setLoading(true);
     try {
       // Utiliser l'endpoint public (pas besoin d'authentification)
@@ -132,7 +141,8 @@ const RecensementStarsPage = () => {
           jour_naissance: jour,
           mois_naissance: mois,
           departements: formData.departements,
-          ville: formData.ville
+          ville: formData.ville,
+          competence: avecMatrice ? { ...corpsMatrice(matrice), prenom: formData.prenom, nom: formData.nom, ville: formData.ville } : null
         })
       });
 
@@ -144,7 +154,7 @@ const RecensementStarsPage = () => {
       // Rediriger vers la page de remerciement
       navigate('/recensement-stars/merci');
     } catch (error) {
-      toast.error('Erreur lors de l\'inscription');
+      toast.error(error.message || 'Erreur lors de l\'inscription');
     } finally {
       setLoading(false);
     }
@@ -260,6 +270,19 @@ const RecensementStarsPage = () => {
                 </p>
               )}
             </div>
+
+            {/* Matrice de compétence */}
+            <section className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/40 p-4" aria-labelledby="titre-matrice">
+              <div>
+                <h3 id="titre-matrice" className="text-base font-semibold text-teal-900">Matrice de compétence</h3>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">{MATRICE_EXPLICATION}</p>
+              </div>
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-800">
+                <input type="checkbox" className="h-4 w-4 accent-teal-600" checked={avecMatrice} onChange={(e) => setAvecMatrice(e.target.checked)} data-testid="recensement-avec-matrice" />
+                Je renseigne ma profession ou mes études (facultatif)
+              </label>
+              {avecMatrice && <MatriceChamps value={matrice} onChange={setMatrice} />}
+            </section>
 
             <Button 
               type="submit" 

@@ -10,19 +10,18 @@ export const ROLES = {
 };
 
 const LIBELLES = {
-  super_admin: 'Super administrateur', pasteur: 'Pasteur', responsable_eglise: "Berger d'Église",
+  super_admin: 'Administrateur', pasteur: 'Pasteur', responsable_eglise: "Berger d'Église",
 };
 
 /**
  * Droits des accès de la porte d'entrée (même règle que le serveur, utils/auth.py) :
- * - accès complet : tout sauf l'administration (réservée au compte superadmin) ;
+ * - accès complet (« Administrateur ») : tout, administration comprise ;
  * - accès ville : les modules seulement ; le tableau de bord et l'espace des Bergers d'Église demandent un compte.
  */
 export function accesSessionAutorise(roles) {
   const g = gateInfo();
   if (!g) return false;
-  if (g.acces === 'ville' || g.acces === 'compte') return false;
-  return roles.some((r) => r !== 'super_admin');
+  return g.acces !== 'ville' && g.acces !== 'compte';
 }
 
 /**

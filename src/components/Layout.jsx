@@ -4,7 +4,7 @@ import { logout, getUser, getNotifications, markNotificationRead } from '../util
 import { Button } from './ui/button';
 import {
   Home, Users, UserPlus, MapPin, BarChart3, LogOut, UserX, TrendingUp, Heart, Shield, Bell,
-  Database, ArrowLeft, Menu, LayoutGrid, Church, Map as MapIcon,
+  Database, ArrowLeft, Menu, LayoutGrid, Church, Map as MapIcon, Contact, Sparkles, Activity, ScrollText, UploadCloud,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -52,6 +52,8 @@ const buildNavItems = (user) => {
 
     // PILOTAGE (pasteur, super admin, bergers d'église)
     { path: '/tableau-de-bord', label: 'Tableau de bord', icon: LayoutGrid, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
+    { path: '/fideles', label: 'Base des fidèles', icon: Contact, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
+    { path: '/matrice-competences/gestion', label: 'Matrice de compétence', icon: Sparkles, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
     { path: '/visitors', label: 'Nouveaux arrivants', icon: Users, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
     { path: '/culte-stats', label: 'Statistiques des cultes', icon: BarChart3, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
     { path: '/promotions', label: 'Promotions', icon: UserPlus, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
@@ -60,6 +62,9 @@ const buildNavItems = (user) => {
     { path: '/cities', label: 'Villes', icon: MapPin, roles: ['super_admin', 'pasteur'], department: null },
     { path: '/gestion-acces', label: 'Gestion des Accès', icon: Shield, roles: ['super_admin', 'responsable_eglise'], department: null },
     { path: '/affectation-responsables-secteur', label: 'Responsables de Secteurs', icon: UserPlus, roles: ['super_admin', 'superviseur_fi'], department: null },
+    { path: '/utilisation', label: "Utilisation de l'appli", icon: Activity, roles: ['super_admin'], department: null },
+    { path: '/journaux', label: 'Journaux', icon: ScrollText, roles: ['super_admin'], department: null },
+    { path: '/import-donnees', label: 'Import de fichiers', icon: UploadCloud, roles: ['super_admin'], department: null },
     { path: '/admin-data', label: 'Gestion des Données', icon: Database, roles: ['super_admin'], department: null },
   ];
 };
@@ -199,7 +204,7 @@ const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout }) => (
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-slate-900">{user?.username}</p>
           <p className="truncate text-xs text-slate-400">
-            {user?.acces === 'ville' ? 'Accès ville' : getRoleLabel(user?.role)}{user?.city ? ` · ${user.city}` : ''}
+            {user?.acces === 'ville' ? 'Accès ville' : getRoleLabel(user?.role)}{user?.city && user?.acces !== 'complet' ? ` · ${user.city}` : ''}
           </p>
         </div>
         <button

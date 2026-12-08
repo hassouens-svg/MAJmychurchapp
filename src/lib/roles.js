@@ -1,6 +1,6 @@
 /** Libellés lisibles des rôles de l'application (source unique). */
 export const ROLE_LABELS = {
-  super_admin: 'Super Administrateur',
+  super_admin: 'Administrateur',
   pasteur: 'Pasteur',
   responsable_eglise: "Responsable d'Église",
   superviseur_promos: 'Superviseur Promotions',

@@ -46,10 +46,10 @@ def is_superviseur(user: dict) -> bool:
 
 
 # Session ouverte par la page de connexion unique (api/_gate.js) : jeton signé HMAC-SHA256 avec GATE_SECRET.
-# Accès complet (pasteur, direction) : voit toutes les villes. L'administration reste réservée au compte superadmin.
+# Accès complet = « Administrateur » : voit toutes les villes et gère tout (mêmes droits que le super administrateur).
 GATE_SESSION_USER = {
     "id": "session-globale",
-    "username": "ICC BFC-Italie",
+    "username": "Administrateur",
     "role": "super_admin",
     "city": "Dijon",
     "is_session_globale": True,
@@ -121,15 +121,13 @@ def verify_gate_token(token: str):
 def session_autorisee(user: dict, roles) -> bool:
     """
     Droits des accès de la porte d'entrée sur les espaces protégés :
-    - accès complet : tout sauf l'administration (espaces réservés au seul compte super administrateur) ;
+    - accès complet (« Administrateur ») : tout, administration comprise ;
     - accès ville : les modules seulement, limités à sa ville ; le tableau de bord et l'espace des Bergers d'Église
       demandent un compte (créé par le superadmin).
     """
-    if not roles:
-        return False  # administration : compte superadmin uniquement
     if user.get("acces") == "ville":
         return False
-    return any(r != "super_admin" for r in roles)
+    return True  # accès complet : Administrateur
 
 
 def require_account(*roles):

@@ -80,7 +80,11 @@ async def docstore_request_cache(request: Request, call_next):
     from routers.journal import journaliser_requete
     token = start_request_cache()
     try:
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception:
+            await journaliser_requete(request, 500)
+            raise
         await journaliser_requete(request, response.status_code)
         return response
     finally:
@@ -155,6 +159,10 @@ from routers.imports import router as imports_router
 api_router.include_router(imports_router)
 from routers.journal import router as journal_router
 api_router.include_router(journal_router)
+from routers.fideles import router as fideles_router
+api_router.include_router(fideles_router)
+from routers.competences import router as competences_router
+api_router.include_router(competences_router)
 
 app.include_router(api_router)
 

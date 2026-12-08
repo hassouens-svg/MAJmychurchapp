@@ -15,6 +15,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 from models.schemas import Star, StarCreate, StarUpdate
+from routers.competences import CompetenceIn, enregistrer_competence
 
 router = APIRouter()
 
@@ -40,8 +41,13 @@ async def create_star(star: StarCreate, current_user: dict = Depends(get_current
     return {"message": "Star créée avec succès", "id": star_obj.id}
 
 
+class StarRecensement(StarCreate):
+    # Rubrique facultative « Matrice de compétence » du recensement
+    competence: Optional[CompetenceIn] = None
+
+
 @router.post("/stars/public/register")
-async def create_star_public(star: StarCreate):
+async def create_star_public(star: StarRecensement):
     """Créer une star (recensement public - sans authentification)"""
     if not star.ville:
         raise HTTPException(status_code=400, detail="La ville est obligatoire")
@@ -58,7 +64,11 @@ async def create_star_public(star: StarCreate):
         ville=star.ville,
         statut="actif"
     )
-    
+    if star.competence:
+        # La fiche de compétence reprend l'identité et la ville du recensement
+        star.competence.prenom, star.competence.nom, star.competence.ville = star.prenom, star.nom, star.ville
+        await enregistrer_competence(star.competence, "recensement_stars", star_obj.id)
+
     await db.stars.insert_one(star_obj.model_dump())
     return {"message": "Inscription réussie! Merci pour votre engagement.", "id": star_obj.id}
 

@@ -237,7 +237,7 @@ const GestionAccesPage = () => {
       'accueil': 'Accueil et Intégration',
       'promotions': 'Bergeries',
       'pasteur': 'Pasteur',
-      'super_admin': 'Super Administrateur',
+      'super_admin': 'Administrateur',
       'responsable_eglise': 'Responsable d\'Église',
       'gestion_projet': 'Gestion de Projet (ancien)',
       'respo_departement': 'Responsable Département (Stars)',
@@ -671,7 +671,7 @@ const GestionAccesPage = () => {
                       <SelectValue placeholder="Sélectionner" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="super_admin">Super Administrateur</SelectItem>
+                      <SelectItem value="super_admin">Administrateur</SelectItem>
                       <SelectItem value="pasteur">Pasteur</SelectItem>
                       <SelectItem value="responsable_eglise">Responsable d'Église</SelectItem>
                       <SelectItem value="superviseur_promos">Superviseur Bergeries</SelectItem>

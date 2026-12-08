@@ -27,7 +27,7 @@ export const isGateOpen = () => {
 };
 
 export const SESSION_USER = {
-  id: SESSION_USER_ID, username: 'ICC BFC-Italie', role: 'super_admin', city: 'Dijon', is_session_globale: true, acces: 'complet',
+  id: SESSION_USER_ID, username: 'Administrateur', role: 'super_admin', city: 'Dijon', is_session_globale: true, acces: 'complet',
 };
 
 /**
