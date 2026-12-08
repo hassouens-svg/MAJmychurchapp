@@ -69,9 +69,27 @@ def gate_session_user(payload: dict) -> dict:
     return dict(GATE_SESSION_USER)
 
 
-def verify_gate_token(token: str):
+def _b64(data: bytes) -> str:
     import base64
+    return base64.urlsafe_b64encode(data).decode().rstrip("=")
+
+
+def _hmac(secret: str, texte: str) -> str:
     import hashlib
+    import hmac
+    return _b64(hmac.new(secret.encode(), texte.encode(), hashlib.sha256).digest())
+
+
+def sign_gate(payload: dict) -> str:
+    """Jeton au même format que api/_gate.js (corps JSON base64url + signature HMAC-SHA256 avec GATE_SECRET)."""
+    import json
+    body = _b64(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode())
+    return f"{body}.{_hmac(os.environ['GATE_SECRET'], body)}"
+
+
+def read_gate(token: str, kind: str = "session"):
+    """Vérifie un jeton signé par la porte (signature, type et expiration). Renvoie son contenu ou None."""
+    import base64
     import hmac
     import json
     import time
@@ -80,28 +98,37 @@ def verify_gate_token(token: str):
     if not secret or not isinstance(token, str) or token.count(".") != 1:
         return None
     body, sig = token.split(".")
-    expected = base64.urlsafe_b64encode(hmac.new(secret.encode(), body.encode(), hashlib.sha256).digest()).decode().rstrip("=")
-    if not hmac.compare_digest(expected, sig):
+    if not hmac.compare_digest(_hmac(secret, body), sig):
         return None
     try:
         payload = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
     except Exception:
         return None
-    if payload.get("k") != "session" or not payload.get("exp") or payload["exp"] <= time.time() * 1000:
+    if payload.get("k") != kind or not payload.get("exp") or payload["exp"] <= time.time() * 1000:
         return None
     return payload
+
+
+def identifiant_signe(identifiant: str) -> str:
+    """Empreinte de l'identifiant saisi, inscrite dans le ticket de la porte (le ticket ne vaut que pour cet identifiant)."""
+    return _hmac(os.environ.get("GATE_SECRET", ""), "e:" + identifiant.strip().lower())
+
+
+def verify_gate_token(token: str):
+    return read_gate(token, "session")
 
 
 def session_autorisee(user: dict, roles) -> bool:
     """
     Droits des accès de la porte d'entrée sur les espaces protégés :
     - accès complet : tout sauf l'administration (espaces réservés au seul compte super administrateur) ;
-    - accès ville : les espaces ouverts aux Bergers d'Église, limités à sa ville.
+    - accès ville : les modules seulement, limités à sa ville ; le tableau de bord et l'espace des Bergers d'Église
+      demandent un compte (créé par le superadmin).
     """
     if not roles:
         return False  # administration : compte superadmin uniquement
     if user.get("acces") == "ville":
-        return "responsable_eglise" in roles
+        return False
     return any(r != "super_admin" for r in roles)
 
 
@@ -114,7 +141,7 @@ def require_account(*roles):
         user = await get_current_user(credentials)
         if user.get("is_session_globale"):
             if not session_autorisee(user, roles):
-                raise HTTPException(status_code=401, detail="Connectez-vous avec le compte superadmin pour accéder à cet espace.")
+                raise HTTPException(status_code=401, detail="Connectez-vous avec un compte autorisé pour accéder à cet espace.")
             return user
         if roles and user.get("role") not in roles:
             raise HTTPException(status_code=403, detail="Accès réservé.")
@@ -125,6 +152,13 @@ def require_account(*roles):
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
     from utils.database import db
     gate = verify_gate_token(credentials.credentials)
+    if gate and gate.get("s") == "compte":
+        # Compte personnel (créé par le superadmin) ouvert directement depuis la page d'accès
+        user = await db.users.find_one({"id": gate.get("u")}, {"_id": 0, "password": 0})
+        if not user or user.get("is_blocked"):
+            raise HTTPException(status_code=401, detail="Compte introuvable ou bloqué. Reconnectez-vous.")
+        user["acces"] = "compte"
+        return user
     if gate:
         return gate_session_user(gate)
     try:

@@ -6,7 +6,7 @@ from typing import List, Optional, Dict, Any, Union
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from utils.database import db
-from utils.auth import get_current_user, is_super_admin, is_superviseur, hash_password, verify_password, create_access_token, security, require_account
+from utils.auth import get_current_user, is_super_admin, is_superviseur, hash_password, verify_password, create_access_token, security, require_account, read_gate, sign_gate, identifiant_signe
 import uuid
 from uuid import uuid4
 import urllib.parse
@@ -67,6 +67,54 @@ async def login(user_login: UserLogin):
         }
     }
 
+class ConnexionSite(BaseModel):
+    identifiant: str
+    password: str
+    ticket: str
+
+
+SESSION_SITE_MS = 30 * 24 * 3600 * 1000
+
+
+@router.post("/auth/connexion-site")
+async def connexion_site(data: ConnexionSite):
+    """
+    Connexion d'un compte créé par le superadmin directement depuis la page d'accès du site.
+    Le ticket, délivré par la porte (api/_gate.js) après le code de vérification, prouve que le code a été recopié
+    et ne vaut que pour l'identifiant saisi. Renvoie une session de porte liée au compte (ville et rôle du compte).
+    """
+    import asyncio
+    import re
+    import time
+    from routers.journal import ecrire
+
+    identifiant = data.identifiant.strip()
+    ticket = read_gate(data.ticket, "ticket")
+    if not ticket or ticket.get("e") != identifiant_signe(identifiant):
+        raise HTTPException(status_code=400, detail="Le code de vérification a expiré. Recommencez.")
+    candidats = await db.users.find(
+        {"username": {"$regex": f"^{re.escape(identifiant)}$", "$options": "i"}}, {"_id": 0}).to_list(None)
+    user = next((u for u in candidats if u.get("password") and verify_password(data.password, u["password"])), None)
+    if not user:
+        await ecrire({"type": "connexion_refusee", "acces": "compte", "identifiant": identifiant[:60]})
+        await asyncio.sleep(0.8)
+        raise HTTPException(status_code=401, detail="Identifiant ou mot de passe incorrect.")
+    if user.get("is_blocked"):
+        raise HTTPException(status_code=403, detail="Votre compte a été bloqué. Contactez l'administrateur.")
+    await ecrire({"type": "connexion", "acces": "compte", "compte_id": user["id"], "role": user.get("role"), "ville": user.get("city")})
+    jeton = sign_gate({"k": "session", "s": "compte", "u": user["id"], "r": user.get("role"), "v": user.get("city") or "",
+                       "exp": int(time.time() * 1000) + SESSION_SITE_MS})
+    return {
+        "token": jeton,
+        "user": {
+            "id": user["id"], "username": user["username"], "city": user.get("city") or "", "role": user["role"],
+            "assigned_month": user.get("assigned_month"), "assigned_secteur_id": user.get("assigned_secteur_id"),
+            "assigned_fi_id": user.get("assigned_fi_id"), "team_members": user.get("team_members", []),
+            "promo_name": user.get("promo_name"), "acces": "compte",
+        },
+    }
+
+
 @router.post("/auth/register")
 async def register_visitor(visitor_data: VisitorCreate):
     """Public registration form for new visitors"""
@@ -122,13 +170,12 @@ async def create_user(user_data: UserCreate, current_user: dict = Depends(requir
     else:
         raise HTTPException(status_code=403, detail="Not authorized to create users")
     
-    # Check if username already exists
-    existing = await db.users.find_one({
-        "username": user_data.username,
-        "city": user_data.city
-    })
+    # L'identifiant sert à se connecter depuis la page d'accès : il doit être unique dans toute l'application
+    import re
+    user_data.username = user_data.username.strip()
+    existing = await db.users.find_one({"username": {"$regex": f"^{re.escape(user_data.username)}$", "$options": "i"}})
     if existing:
-        raise HTTPException(status_code=400, detail="Username already exists in this city")
+        raise HTTPException(status_code=400, detail="Cet identifiant est déjà utilisé.")
     
     # Hash password and create user
     hashed_pw = hash_password(user_data.password)
@@ -220,7 +267,7 @@ async def update_user(user_id: str, update_data: UserUpdate, current_user: dict 
     update_dict = {}
     if update_data.username is not None:
         # Check if new username already exists
-        city_filter = {} if current_user["role"] == "super_admin" else {"city": current_user["city"]}
+        city_filter = {}  # identifiant unique dans toute l'application (connexion depuis la page d'accès)
         existing = await db.users.find_one({
             "username": update_data.username,
             "id": {"$ne": user_id},

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BookOpen, Eye, EyeOff, Loader2, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
 import { openLoginSession } from '../lib/session';
+import { homePathFor } from '../components/RoleHome';
 
 /** Écran d'accès : sobre, une seule connexion pour toute l'application. */
 export default function GatePage({ onOpen }) {
@@ -34,6 +35,19 @@ export default function GatePage({ onOpen }) {
         body: JSON.stringify({ email, password, captcha: code, captchaToken: captcha.token }),
       });
       const data = await r.json().catch(() => ({}));
+      if (r.status === 401 && data.ticket) {
+        // Pas un accès commun : compte personnel créé par le superadmin (ville et rôle attribués au compte)
+        const rc = await fetch('/api/auth/connexion-site', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifiant: email, password, ticket: data.ticket }),
+        });
+        const dc = await rc.json().catch(() => ({}));
+        if (!rc.ok) { setError(dc.detail || 'Identifiant ou mot de passe incorrect.'); loadCaptcha(); return; }
+        openLoginSession(dc.token, dc.user);
+        onOpen?.();
+        window.location.href = ['super_admin', 'pasteur'].includes(dc.user.role) ? '/' : homePathFor(dc.user);
+        return;
+      }
       if (!r.ok) { setError(data.detail || 'Connexion impossible.'); loadCaptcha(); return; }
       openLoginSession(data.token);
       onOpen?.();
@@ -57,7 +71,7 @@ export default function GatePage({ onOpen }) {
         <form onSubmit={submit} className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-[0_12px_40px_-18px_rgba(16,24,40,0.25)] sm:p-7" noValidate>
           <div className="space-y-1.5">
             <label htmlFor="g-email" className="text-sm font-medium text-slate-700">Identifiant</label>
-            <input id="g-email" type="email" autoComplete="username" inputMode="email" className={field} placeholder="adresse e-mail"
+            <input id="g-email" type="text" autoCapitalize="none" autoComplete="username" inputMode="email" className={field} placeholder="adresse e-mail ou identifiant"
               value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="space-y-1.5">

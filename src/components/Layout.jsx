@@ -64,6 +64,40 @@ const buildNavItems = (user) => {
   ];
 };
 
+/**
+ * Accès ville : on reste dans le module ouvert depuis l'accueil (pas de vue « Berger d'Église »).
+ * Le menu ne montre que les pages de ce module, toutes limitées à la ville choisie.
+ */
+const MODULES_VILLE = [
+  { test: /^\/(visitors|visitor\/|culte-stats|marquer-presences|stopped-visitors)/, section: 'Accueil et Intégration', items: (c) => [
+    { path: '/visitors', label: 'Nouveaux arrivants', icon: Users },
+    { path: '/culte-stats', label: 'Statistiques des cultes', icon: BarChart3 },
+  ] },
+  { test: /^\/(promotions|bergeries|discipolat|bergerie)/, section: 'Promotions & Discipolat', items: (c) => [
+    { path: `/promotions/${c}`, label: 'Promotions', icon: UserPlus },
+    { path: `/discipolat/${c}`, label: 'Discipolat', icon: TrendingUp },
+  ] },
+  { test: /^\/(familles-impact|trouver-ma-fi|fi\/)/, section: "Familles d'Impact", items: (c) => [
+    { path: `/familles-impact/${c}`, label: "Familles d'Impact", icon: Heart },
+    { path: `/familles-impact/dashboard/${c}`, label: 'Dashboard FI', icon: BarChart3 },
+    { path: '/familles-impact/affectations', label: 'Orienter les nouveaux', icon: MapIcon },
+  ] },
+  { test: /^\/(evangelisation|dynamique-evangelisation)/, section: 'Évangélisation', items: (c) => [
+    { path: `/evangelisation/workspace/${c}`, label: "Dynamique d'Évangélisation", icon: Heart },
+  ] },
+  { test: /^\/(ministere-stars|select-ville-stars)/, section: 'Ministère des STARS', items: (c) => [
+    { path: `/ministere-stars/dashboard?ville=${c}`, label: 'Tableau de bord STARS', icon: LayoutGrid },
+    { path: `/ministere-stars/planning?ville=${c}`, label: 'Planning de service', icon: Church },
+    { path: `/ministere-stars/agenda?ville=${c}`, label: 'Agenda annuel', icon: BarChart3 },
+  ] },
+];
+
+export const menuAccesVille = (user, pathname) => {
+  const c = encodeURIComponent(user?.city || '');
+  const m = MODULES_VILLE.find((x) => x.test.test(pathname));
+  return m ? [{ key: 'module', label: `${m.section} · ${user?.city || ''}`, items: m.items(c) }] : [];
+};
+
 const PROMO_ROLES = ['superviseur_promos', 'referent', 'promotions', 'accueil', 'berger', 'responsable_promo'];
 const FI_ROLES = ['superviseur_fi', 'pilote_fi', 'responsable_secteur'];
 const ADMIN_ROLES = ['super_admin', 'pasteur', 'responsable_eglise'];
@@ -165,7 +199,7 @@ const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout }) => (
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-slate-900">{user?.username}</p>
           <p className="truncate text-xs text-slate-400">
-            {getRoleLabel(user?.role)}{user?.city ? ` · ${user.city}` : ''}
+            {user?.acces === 'ville' ? 'Accès ville' : getRoleLabel(user?.role)}{user?.city ? ` · ${user.city}` : ''}
           </p>
         </div>
         <button
@@ -197,9 +231,10 @@ const Layout = ({ children }) => {
   const isImpersonating = localStorage.getItem('is_impersonating') === 'true';
 
   const groups = useMemo(
-    () => groupBySection(filterNavItems(buildNavItems(user), user, activeDepartment)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user?.role, user?.city, user?.assigned_fi_id, activeDepartment]
+    () => (user?.acces === 'ville'
+      ? menuAccesVille(user, location.pathname)
+      : groupBySection(filterNavItems(buildNavItems(user), user, activeDepartment))),
+    [user?.role, user?.city, user?.assigned_fi_id, user?.acces, activeDepartment, location.pathname]
   );
 
   useEffect(() => {

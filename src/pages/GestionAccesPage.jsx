@@ -307,12 +307,18 @@ const GestionAccesPage = () => {
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Créer un nouvel utilisateur</DialogTitle>
+                <p className="text-sm text-slate-500">
+                  La personne se connecte directement sur la page d'accès du site avec cet identifiant et ce mot de passe.
+                  Sa ville est appliquée d'office ; un Responsable d'Église voit le tableau de bord complet de sa ville,
+                  les autres rôles leur module.
+                </p>
               </DialogHeader>
               <form onSubmit={handleCreateUser} className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Nom d'utilisateur *</Label>
+                  <Label>Identifiant (adresse e-mail) *</Label>
                   <Input
+                    type="text" autoCapitalize="none" placeholder="prenom.nom@exemple.fr"
                     value={newUser.username}
                     onChange={(e) => setNewUser({...newUser, username: e.target.value})}
                     required
@@ -617,7 +623,7 @@ const GestionAccesPage = () => {
             <form onSubmit={handleEditUser} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>Nom d'utilisateur</Label>
+                  <Label>Identifiant (adresse e-mail)</Label>
                   <Input
                     value={selectedUser?.username || ''}
                     onChange={(e) => setSelectedUser({...selectedUser, username: e.target.value})}

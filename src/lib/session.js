@@ -16,6 +16,8 @@ const decode = (token) => {
   } catch { return null; }
 };
 
+const readUser = () => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } };
+
 export const getGateToken = () => { try { return localStorage.getItem(GATE_KEY); } catch { return null; } };
 
 export const isGateOpen = () => {
@@ -28,12 +30,32 @@ export const SESSION_USER = {
   id: SESSION_USER_ID, username: 'ICC BFC-Italie', role: 'super_admin', city: 'Dijon', is_session_globale: true, acces: 'complet',
 };
 
-/** Accès de la session en cours : { acces: 'complet' | 'ville', ville } (anciens jetons sans « s » : accès complet). */
+/**
+ * Accès de la session en cours : { acces: 'complet' | 'ville' | 'compte', ville, role }
+ * (anciens jetons sans « s » : accès complet ; « compte » : compte personnel créé par le superadmin).
+ */
 export const gateInfo = () => {
   const t = getGateToken();
   const p = t && decode(t);
   if (!p || p.k !== 'session') return null;
-  return { acces: p.s || 'complet', ville: p.v || null };
+  return { acces: p.s || 'complet', ville: p.v || null, role: p.r || null };
+};
+
+/** Rôles qui voient toutes les villes. */
+export const ROLES_TOUTES_VILLES = ['super_admin', 'pasteur'];
+
+/**
+ * Ville imposée à toute l'application : la ville choisie (accès ville) ou la ville du compte
+ * (compte personnel rattaché à une ville). null = toutes les villes.
+ */
+export const villeFixe = () => {
+  const g = gateInfo();
+  if (!g) return null;
+  const u = readUser();
+  // Un compte (ouvert depuis la page d'accès ou par-dessus la session) impose sa propre ville
+  if (u && !u.is_session_globale && u.id !== SESSION_USER_ID) return ROLES_TOUTES_VILLES.includes(u.role) ? null : (u.city || null);
+  if (g.acces === 'ville') return g.ville || null;
+  return null;
 };
 
 /** Accès ville connecté mais ville pas encore choisie. */
@@ -42,8 +64,9 @@ export const needsCityChoice = () => {
   return !!(g && g.acces === 'ville' && !g.ville);
 };
 
-const sessionUser = (token) => {
+const sessionUser = (token, compte) => {
   const p = decode(token) || {};
+  if (p.s === 'compte' && compte) return { ...compte, acces: 'compte' };
   if (p.s === 'ville') {
     // Même logique que le rôle « Berger d'Église » : l'application n'affiche que la ville choisie
     return { id: `session-ville-${p.v || ''}`, username: `ICC ${p.v || ''}`.trim(), role: 'responsable_eglise', city: p.v || '', is_session_globale: true, acces: 'ville' };
@@ -51,14 +74,16 @@ const sessionUser = (token) => {
   return SESSION_USER;
 };
 
-export const openSession = (token) => {
+export const openSession = (token, compte = null) => {
   localStorage.setItem(GATE_KEY, token);
   // Session commune : ouvre les modules ordinaires sans nouvelle connexion
   localStorage.setItem('token', token);
-  const user = sessionUser(token);
+  const p = decode(token) || {};
+  const user = sessionUser(token, compte || (p.s === 'compte' ? readUser() : null));
   localStorage.setItem('user', JSON.stringify(user));
   // Filtre de ville des modules : la ville choisie (accès ville) ou toutes les villes
-  localStorage.setItem('selected_city_filter', user.acces === 'ville' ? user.city : 'all');
+  const fixe = user.acces === 'ville' || (user.acces === 'compte' && !ROLES_TOUTES_VILLES.includes(user.role) && user.city);
+  localStorage.setItem('selected_city_filter', fixe ? user.city : 'all');
 };
 
 /** Accès ville : enregistre la ville choisie (jeton signé par le serveur). */
@@ -82,14 +107,13 @@ export const changeCity = () => {
 };
 
 /** À la connexion : garde le jeton d'origine de l'accès ville pour pouvoir changer de ville plus tard. */
-export const openLoginSession = (token) => {
+export const openLoginSession = (token, compte = null) => {
   const p = decode(token) || {};
   if (p.s === 'ville') localStorage.setItem('gate_token_origine', token);
   else localStorage.removeItem('gate_token_origine');
-  openSession(token);
+  ['original_user', 'selected_department', 'selected_role'].forEach((k) => localStorage.removeItem(k));
+  openSession(token, compte);
 };
-
-const readUser = () => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } };
 
 /** Un vrai compte (super admin, pasteur, berger d'église…) est-il connecté par-dessus la session commune ? */
 export const currentAccount = () => {
@@ -104,6 +128,8 @@ export const loginAccount = (token, user) => {
 
 /** Quitte le compte et revient à la session commune (sans refermer l'accès à l'application). */
 export const leaveAccount = (redirect = '/') => {
+  // Compte ouvert depuis la page d'accès : le quitter, c'est se déconnecter
+  if (gateInfo()?.acces === 'compte') { closeSession(); window.location.href = '/'; return; }
   const gate = getGateToken();
   ['original_user', 'selected_department', 'selected_role'].forEach((k) => localStorage.removeItem(k));
   if (gate) openSession(gate); else closeSession();

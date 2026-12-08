@@ -68,7 +68,8 @@ const HomePage = () => {
     { id: 'bergers-eglise', path: '/select-ville-bergers-eglise', title: "Accès Bergers d'Église", text: "Responsables d'Église - Gestion complète de votre ville", icon: Shield, tone: 'from-fuchsia-400 to-pink-600' },
     { id: 'evangelisation', path: '/dynamique-evangelisation', title: "Dynamique d'Évangélisation", text: "Enregistrement des activités d'évangélisation", icon: Heart, tone: 'from-rose-400 to-pink-600' },
     { id: 'ministere-stars', path: '/select-ville-stars', title: 'Ministère des STARS', text: "Suivi et bien-être des stars de l'église", icon: Star, tone: 'from-yellow-400 to-orange-500' },
-  ];
+    // Accès ville : modules uniquement ; le tableau de bord passe par « Accès Bergers d'Église » avec un compte
+  ].filter((d) => !(villeAcces && !compte && d.id === 'tableau-de-bord'));
 
   return (
     <div className="flex min-h-screen flex-col bg-[linear-gradient(135deg,#25368a_0%,#2f3590_45%,#4b2a8c_100%)] text-white">

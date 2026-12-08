@@ -1,12 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { getUser } from '../utils/api';
-import { gateInfo } from '../lib/session';
-
-/** Accès ville : la ville est fixée par la connexion. */
-const villeImposee = () => {
-  const g = gateInfo();
-  return g?.acces === 'ville' && g.ville ? g.ville : null;
-};
+import { villeFixe as villeImposee } from '../lib/session';
 
 const SelectedCityContext = createContext();
 

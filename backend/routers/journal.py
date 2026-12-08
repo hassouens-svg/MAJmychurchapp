@@ -17,7 +17,7 @@ from utils.database import db
 
 router = APIRouter()
 CONSERVATION_JOURS = 180
-_IGNORES = ("/api/gate/", "/api/auth/login", "/api/imports/", "/api/journaux")
+_IGNORES = ("/api/gate/", "/api/auth/login", "/api/auth/connexion-site", "/api/imports/", "/api/journaux")
 _ACTIONS = {"POST": "ajout", "PUT": "modification", "PATCH": "modification", "DELETE": "suppression"}
 
 
@@ -28,6 +28,8 @@ def _auteur(request: Request) -> dict:
     if not token:
         return {"acces": "public"}
     gate = verify_gate_token(token)
+    if gate and gate.get("s") == "compte":
+        return {"acces": "compte", "compte_id": gate.get("u"), "role": gate.get("r"), "ville": gate.get("v")}
     if gate:
         return {"acces": gate.get("s") or "complet", "ville": gate.get("v")}
     try:

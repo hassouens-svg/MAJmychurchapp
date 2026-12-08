@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import PageLoader from './components/PageLoader';
 import NotFoundPage from './pages/NotFoundPage';
+import VilleDirecte from './components/VilleDirecte';
 import CompteRequis, { ROLES } from './components/CompteRequis';
 import RoleHome from './components/RoleHome';
 import AccessGate from './components/AccessGate';
@@ -106,14 +107,14 @@ function App() {
 
           
           {/* Dynamique Évangélisation Routes (public - no auth) */}
-          <Route path="/dynamique-evangelisation" element={<DynamiqueEvangelisationPage />} />
+          <Route path="/dynamique-evangelisation" element={<VilleDirecte vers={(v) => `/evangelisation/workspace/${v}`}><DynamiqueEvangelisationPage /></VilleDirecte>} />
           <Route path="/evangelisation/workspace/:ville" element={<EvangelisationWorkspacePage />} />
           <Route path="/evangelisation/remontees" element={<EvangelisationRemontéesPage />} />
           <Route path="/vue-evangelisation" element={<VueEvangelisationDashboardPage />} />
           
           {/* Familles d'Impact Routes - NOUVEAU MODULE */}
-          <Route path="/familles-impact" element={<FamillesImpactSelectVillePage />} />
-          <Route path="/familles-impact/dashboard" element={<FIDashboardPage />} />
+          <Route path="/familles-impact" element={<VilleDirecte vers={(v) => `/familles-impact/${v}`}><FamillesImpactSelectVillePage /></VilleDirecte>} />
+          <Route path="/familles-impact/dashboard" element={<VilleDirecte vers={(v) => `/familles-impact/dashboard/${v}`}><FIDashboardPage /></VilleDirecte>} />
           <Route path="/familles-impact/dashboard/:ville" element={<FIDashboardPage />} />
           <Route path="/familles-impact/:ville" element={<FamillesImpactListePage />} />
           <Route path="/familles-impact/:ville/:fiId" element={<FamilleImpactDetailNewPage />} />
@@ -130,7 +131,7 @@ function App() {
           
           {/* DISCIPOLAT - Familles de Disciple & Faiseurs de Disciple */}
           <Route path="/discipolat/presence" element={<PresenceCultePage />} />
-          <Route path="/discipolat" element={<DiscipolatPage />} />
+          <Route path="/discipolat" element={<VilleDirecte vers={(v) => `/discipolat/${v}`}><DiscipolatPage /></VilleDirecte>} />
           <Route path="/discipolat/:ville" element={<DiscipolatPage />} />
           
           {/* MPI - Ministère de la Prière et de l'Intercession */}
@@ -142,10 +143,10 @@ function App() {
           <Route path="/bergeries-disciples/:bergerieId/membre/:membreId" element={<MembreBergerieDetailPage />} />
           
           {/* Ministère des Stars - Sélecteur de ville public */}
-          <Route path="/select-ville-stars" element={<SelectVilleStarsPage />} />
+          <Route path="/select-ville-stars" element={<VilleDirecte vers={(v) => `/ministere-stars/dashboard?ville=${v}`}><SelectVilleStarsPage /></VilleDirecte>} />
           
           {/* Accès Bergers Église - Sélecteur de ville public */}
-          <Route path="/select-ville-bergers-eglise" element={<CompteRequis roles={ROLES.BERGERS} titre="Accès Bergers d'Église"><SelectVilleBergersEglisePage /></CompteRequis>} />
+          <Route path="/select-ville-bergers-eglise" element={<CompteRequis roles={ROLES.BERGERS} titre="Accès Bergers d'Église"><VilleDirecte vers={(v) => `/tableau-de-bord?ville=${v}`}><SelectVilleBergersEglisePage /></VilleDirecte></CompteRequis>} />
           
           <Route path="/familles-impact/dashboard-responsable-secteur" element={<DashboardResponsableSecteurPage />} />
           <Route path="/culte-stats" element={<CulteStatsPage />} />
@@ -184,7 +185,7 @@ function App() {
           <Route path="/import-donnees" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Import de fichiers"><ImportFichiersPage /></CompteRequis>} />
           <Route path="/familles-impact/affectations" element={<FIAffectationsPage />} />
           <Route path="/tableau-de-bord" element={<CompteRequis roles={ROLES.BERGERS} titre="Tableau de bord"><TableauDeBordPage /></CompteRequis>} />
-          <Route path="/promotions" element={<PromotionsPage />} />
+          <Route path="/promotions" element={<VilleDirecte vers={(v) => `/promotions/${v}`}><PromotionsPage /></VilleDirecte>} />
           <Route path="/promotions/personne/:id" element={<PromotionPersonnePage />} />
           <Route path="/promotions/:ville" element={<PromotionsPage />} />
           <Route path="/promotions/:ville/:mois" element={<PromotionDetailPage />} />

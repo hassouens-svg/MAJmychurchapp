@@ -16,12 +16,12 @@ const LIBELLES = {
 /**
  * Droits des accès de la porte d'entrée (même règle que le serveur, utils/auth.py) :
  * - accès complet : tout sauf l'administration (réservée au compte superadmin) ;
- * - accès ville : les espaces des Bergers d'Église, limités à sa ville.
+ * - accès ville : les modules seulement ; le tableau de bord et l'espace des Bergers d'Église demandent un compte.
  */
 export function accesSessionAutorise(roles) {
   const g = gateInfo();
   if (!g) return false;
-  if (g.acces === 'ville') return roles.includes('responsable_eglise');
+  if (g.acces === 'ville' || g.acces === 'compte') return false;
   return roles.some((r) => r !== 'super_admin');
 }
 

@@ -1,6 +1,6 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import { getCities } from '../utils/api';
-import { gateInfo } from '../lib/session';
+import { villeFixe } from '../lib/session';
 
 const CitiesContext = createContext();
 
@@ -26,9 +26,9 @@ export const CitiesProvider = ({ children }) => {
       const citiesData = await getCities();
       // Une ville peut exister en double dans l'ancienne base : on ne garde qu'une entrée par nom
       let liste = (citiesData || []).filter((c, i, all) => all.findIndex((x) => x.name === c.name) === i);
-      // Accès ville : l'application ne propose que la ville choisie
-      const g = gateInfo();
-      if (g?.acces === 'ville' && g.ville) liste = liste.filter((c) => c.name === g.ville);
+      // Accès ville ou compte rattaché à une ville : l'application ne propose que cette ville
+      const fixe = villeFixe();
+      if (fixe) liste = liste.filter((c) => c.name === fixe);
       setCities(liste);
       setLoaded(true);
     } catch (err) {

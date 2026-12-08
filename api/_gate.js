@@ -102,7 +102,13 @@ export async function handleGate(action, { method, headers = {}, body = {} }, en
     const motOk = safeEqual(password, env.GATE_PASSWORD);
     const complet = safeEqual(saisi, env.GATE_EMAIL.trim().toLowerCase());
     const ville = !!env.GATE_CITY_EMAIL && safeEqual(saisi, env.GATE_CITY_EMAIL.trim().toLowerCase());
-    if (!motOk || (!complet && !ville)) {
+    if (!complet && !ville) {
+      // Pas un accès commun : peut-être un compte personnel créé par le superadmin.
+      // Le ticket (1 minute, lié à cet identifiant) permet au serveur de vérifier le compte sans redemander le code.
+      const ticket = saisi ? sign(secret, { k: 'ticket', e: hmac(secret, `e:${saisi}`), exp: Date.now() + 60 * 1000 }) : null;
+      return { status: 401, body: { detail: 'Identifiant ou mot de passe incorrect.', ticket } };
+    }
+    if (!motOk) {
       await new Promise((r) => setTimeout(r, 800));
       await journaliser(env, { type: 'connexion_refusee', acces: null, detail: 'Identifiant ou mot de passe incorrect' });
       return { status: 401, body: { detail: 'Identifiant ou mot de passe incorrect.' } };

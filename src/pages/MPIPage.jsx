@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { villeFixe } from '../lib/session';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -96,7 +97,8 @@ export default function MPIPage() {
   const [typePriere, setTypePriere] = useState('chaine');
   
   const [cities, setCities] = useState([]);
-  const [selectedCity, setSelectedCity] = useState('');
+  // Ville fixée par l'accès (accès ville ou compte rattaché) : pas d'écran de choix
+  const [selectedCity, setSelectedCity] = useState(() => villeFixe() || '');
   const [famillesDisciple, setFamillesDisciple] = useState([]);
   const [selectedFamille, setSelectedFamille] = useState(null);
   const [groupesDisciple, setGroupesDisciple] = useState([]);
@@ -129,7 +131,7 @@ export default function MPIPage() {
   const [selectedExportWeekend, setSelectedExportWeekend] = useState('');
 
   // Stats Prières
-  const [statsCity, setStatsCity] = useState('');
+  const [statsCity, setStatsCity] = useState(() => villeFixe() || '');
   const [statsYear, setStatsYear] = useState(new Date().getFullYear());
   const [statsData, setStatsData] = useState([]);
   const [statsSaving, setStatsSaving] = useState(false);
@@ -168,7 +170,8 @@ export default function MPIPage() {
       const response = await fetch(`${API}/api/cities/public`);
       if (response.ok) {
         const data = await response.json();
-        setCities(data || []);
+        const fixe = villeFixe();
+        setCities(fixe ? (data || []).filter((c) => c.name === fixe) : (data || []));
       }
     } catch (error) {
       console.error('Erreur chargement villes:', error);
@@ -870,7 +873,7 @@ export default function MPIPage() {
             <Card 
               data-testid="tour-priere-card"
               className="cursor-pointer hover:shadow-xl transition-all border-2 border-transparent hover:border-indigo-400 bg-white"
-              onClick={() => { setTypePriere('tour'); setCurrentView('select-city'); }}
+              onClick={() => { setTypePriere('tour'); setCurrentView(villeFixe() ? 'familles' : 'select-city'); }}
             >
               <CardContent className="pt-8 pb-8 text-center">
                 <div className="w-20 h-20 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
@@ -887,7 +890,7 @@ export default function MPIPage() {
             <Card 
               data-testid="chaine-priere-card"
               className="cursor-pointer hover:shadow-xl transition-all border-2 border-transparent hover:border-indigo-400 bg-white"
-              onClick={() => { setTypePriere('chaine'); setCurrentView('select-city'); }}
+              onClick={() => { setTypePriere('chaine'); setCurrentView(villeFixe() ? 'familles' : 'select-city'); }}
             >
               <CardContent className="pt-8 pb-8 text-center">
                 <div className="w-20 h-20 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
@@ -1145,7 +1148,7 @@ export default function MPIPage() {
           <div className="max-w-6xl mx-auto flex items-center justify-between">
             <div className="flex items-center gap-4">
               <Button variant="ghost" size="icon" className="text-white hover:bg-white/20"
-                onClick={() => { setSelectedCity(''); setCurrentView('select-city'); }}>
+                onClick={() => { if (villeFixe()) { setCurrentView('home'); return; } setSelectedCity(''); setCurrentView('select-city'); }}>
                 <ArrowLeft className="h-6 w-6" />
               </Button>
               <div>
