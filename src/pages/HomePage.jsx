@@ -149,6 +149,10 @@ const HomePage = () => {
             <UserPlus className="h-5 w-5" />Nouveau à l'église ?
           </button>
           <p className="text-sm text-white/70">Laissez-nous vos coordonnées, nous prendrons contact avec vous.</p>
+          <a href="/guide-utilisation.pdf" download="Guide-MyChurchApp.pdf" data-testid="telecharger-guide"
+            className="mt-3 inline-flex h-11 items-center gap-2 rounded-[12px] border border-white/30 px-5 text-[15px] font-medium text-white transition hover:bg-white/10">
+            <BookOpen className="h-4 w-4" />Télécharger le guide d'utilisation
+          </a>
         </section>
       </main>
 
