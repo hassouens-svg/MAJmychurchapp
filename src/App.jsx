@@ -14,6 +14,8 @@ import { AuthProvider } from './contexts/AuthContext';
 const HomePage = lazy(() => import('./pages/HomePage'));
 const ImportFichiersPage = lazy(() => import('./pages/ImportFichiersPage'));
 const JournauxPage = lazy(() => import('./pages/JournauxPage'));
+const StarsPlanningPage = lazy(() => import('./pages/StarsPlanningPage'));
+const StarsAgendaPage = lazy(() => import('./pages/StarsAgendaPage'));
 const FIAffectationsPage = lazy(() => import('./pages/FIAffectationsPage'));
 const PromotionsPage = lazy(() => import('./pages/PromotionsPage'));
 const PromotionDetailPage = lazy(() => import('./pages/PromotionDetailPage'));
@@ -161,6 +163,8 @@ function App() {
           
           {/* Ministère des STARS */}
           <Route path="/ministere-stars-login" element={<MinistereStarsLoginPage />} />
+          <Route path="/ministere-stars/planning" element={<StarsPlanningPage />} />
+          <Route path="/ministere-stars/agenda" element={<StarsAgendaPage />} />
           <Route path="/ministere-stars/dashboard" element={<MinistereStarsDashboardPage />} />
           <Route path="/ministere-stars/:ville" element={<MinistereStarsDashboardPage />} />
           <Route path="/ministere-stars/departement/:departement" element={<MinistereStarsDepartementPage />} />

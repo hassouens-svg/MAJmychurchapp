@@ -672,22 +672,19 @@ const MinistereStarsDepartementPage = () => {
 
         {/* Bouton Voir Planning et Agenda */}
         <div className="flex flex-wrap gap-2">
-          <Button 
-            onClick={() => setShowPlanningDialog(true)} 
-            className="bg-purple-600 hover:bg-purple-700"
+          <Button
+            onClick={() => navigate(`/ministere-stars/planning?departement=${encodeURIComponent(decodeURIComponent(departement))}${effectiveCity && effectiveCity !== 'all' ? `&ville=${encodeURIComponent(effectiveCity)}` : ''}`)}
+            className="bg-indigo-600 hover:bg-indigo-700"
           >
             <Calendar className="h-4 w-4 mr-2" />
-            📅 {canEdit ? 'Gérer le Planning' : 'Voir le Planning'}
+            Planning de service
           </Button>
-          <Button 
-            onClick={() => navigate(`/agenda-departement/${encodeURIComponent(departement)}`, {
-              state: { publicMode: isPublicMode, ville: effectiveCity }
-            })} 
+          <Button
+            onClick={() => navigate(`/ministere-stars/agenda?departement=${encodeURIComponent(decodeURIComponent(departement))}${effectiveCity && effectiveCity !== 'all' ? `&ville=${encodeURIComponent(effectiveCity)}` : ''}`)}
             variant="outline"
-            className="border-orange-500 text-orange-600 hover:bg-orange-50"
           >
             <Calendar className="h-4 w-4 mr-2" />
-            📆 Voir l&apos;Agenda Annuel
+            Agenda annuel
           </Button>
         </div>
 

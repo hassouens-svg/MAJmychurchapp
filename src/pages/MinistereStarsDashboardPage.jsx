@@ -7,7 +7,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { Users, TrendingUp, Star, Calendar, Eye, UserCheck, ArrowLeft, Search, Plus, Table, Download } from 'lucide-react';
+import { Users, TrendingUp, Star, Calendar, Eye, UserCheck, ArrowLeft, Search, Plus, Table, Download, ClipboardList, CalendarDays } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSelectedCity } from '../contexts/SelectedCityContext';
 import jsPDF from 'jspdf';
@@ -503,6 +503,14 @@ const MinistereStarsDashboardPage = () => {
               )}
             </p>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => navigate(`/ministere-stars/planning${(villeFromUrl || cityDisplay) ? `?ville=${encodeURIComponent(villeFromUrl || cityDisplay)}` : ''}`)} className="bg-indigo-600 hover:bg-indigo-700" data-testid="stars-planning">
+              <ClipboardList className="h-4 w-4 mr-2" />Planning de service
+            </Button>
+            <Button variant="outline" onClick={() => navigate(`/ministere-stars/agenda${(villeFromUrl || cityDisplay) ? `?ville=${encodeURIComponent(villeFromUrl || cityDisplay)}` : ''}`)} data-testid="stars-agenda">
+              <CalendarDays className="h-4 w-4 mr-2" />Agenda annuel
+            </Button>
+          </div>
         </div>
 
         {/* KPI Cards */}
@@ -554,13 +562,13 @@ const MinistereStarsDashboardPage = () => {
           {/* Bouton Stars en service */}
           <Card 
             className="bg-gradient-to-br from-purple-500 to-purple-600 text-white cursor-pointer hover:from-purple-600 hover:to-purple-700 transition-all"
-            onClick={openServiceDialog}
+            onClick={() => navigate(`/ministere-stars/planning${(villeFromUrl || cityDisplay) ? `?ville=${encodeURIComponent(villeFromUrl || cityDisplay)}` : ''}`)}
           >
             <CardContent className="pt-6">
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
                   <p className="text-purple-100 text-sm">Stars en service</p>
-                  <h3 className="text-lg font-bold mt-2">📅 Voir par semaine</h3>
+                  <h3 className="text-lg font-bold mt-2">Voir le planning</h3>
                 </div>
                 <UserCheck className="h-12 w-12 text-purple-200 opacity-50" />
               </div>

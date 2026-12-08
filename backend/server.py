@@ -138,6 +138,8 @@ api_router.include_router(fi_router)
 api_router.include_router(evangelisation_router)
 api_router.include_router(notifications_router)
 api_router.include_router(uploads_router)
+from routers.stars_programme import router as stars_programme_router
+api_router.include_router(stars_programme_router)  # avant stars_router : chemins plus précis
 api_router.include_router(stars_router)
 api_router.include_router(bergeries_router)
 api_router.include_router(promotions_router)
