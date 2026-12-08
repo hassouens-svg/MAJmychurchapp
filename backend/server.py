@@ -163,6 +163,8 @@ from routers.fideles import router as fideles_router
 api_router.include_router(fideles_router)
 from routers.competences import router as competences_router
 api_router.include_router(competences_router)
+from routers.mails import router as mails_router
+api_router.include_router(mails_router)
 
 app.include_router(api_router)
 

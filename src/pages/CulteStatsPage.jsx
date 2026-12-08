@@ -1,914 +1,336 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import Layout from '../components/Layout';
-import { 
-  createCulteStats, 
-  getCulteStats, 
-  getCulteStatsSummary,
-  updateCulteStats,
-  deleteCulteStats,
-  getUser,
-  getCities
-} from '../utils/api';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
-import { Button } from '../components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { 
-  Calendar,
-  Users,
-  Star,
-  Plus,
-  Edit2,
-  Trash2,
-  Filter,
-  BarChart3
-} from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer
+  Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
+import {
+  BarChart3, Calendar, Check, ChevronDown, Edit2, MapPin, Plus, Star, Trash2, Users, X,
+} from 'lucide-react';
+import Layout from '../components/Layout';
+import { Button } from '../components/ui/button';
+import {
+  createCulteStats, deleteCulteStats, getCulteStats, getUser, updateCulteStats,
+} from '../utils/api';
+import { useSelectedCity } from '../contexts/SelectedCityContext';
+import { useCities } from '../contexts/CitiesContext';
+import {
+  AXIS, ChartCard, ChartTooltip, KpiTile, Legend, SERIES,
+} from '../components/dashboard/kit';
 
-const CulteStatsPage = () => {
-  const navigate = useNavigate();
+const CULTES = [
+  { id: 'Culte 1', titre: 'Culte 1', couleur: 'text-indigo-600' },
+  { id: 'Culte 2', titre: 'Culte 2', couleur: 'text-purple-600' },
+  { id: 'EJP', titre: 'Culte EJP', couleur: 'text-emerald-600' },
+  { id: 'Événements spéciaux', titre: 'Événements spéciaux', couleur: 'text-amber-600' },
+];
+/** Mesures du graphique : couleur fixe par mesure (jamais selon l'ordre d'affichage). */
+const MESURES = [
+  { id: 'adultes', label: 'Adultes', couleur: SERIES[0] },
+  { id: 'enfants', label: 'Enfants', couleur: SERIES[1] },
+  { id: 'stars', label: 'STARS', couleur: SERIES[3] },
+  { id: 'fideles', label: 'Fidèles (adultes + enfants)', couleur: SERIES[2] },
+  { id: 'total', label: 'Total', couleur: SERIES[6] },
+];
+const PERIODES = [['6', '6 mois'], ['12', '12 mois'], ['24', '24 mois'], ['all', 'Tout']];
+const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const libMois = (m) => `${MOIS[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`;
+const VIDE = { adultes: 0, enfants: 0, stars: 0, commentaire: '' };
+const n = (v) => Math.max(0, parseInt(v, 10) || 0);
+const typeDe = (t) => {
+  const s = (t || '').toLowerCase();
+  if (s.includes('ejp')) return 'EJP';
+  if (s.includes('1')) return 'Culte 1';
+  if (s.includes('2')) return 'Culte 2';
+  return 'Événements spéciaux';
+};
+/** Valeurs d'une saisie ; les anciennes saisies n'ont parfois que le total des fidèles. */
+const valeurs = (s) => {
+  const detail = s.nombre_adultes != null || s.nombre_enfants != null;
+  const adultes = detail ? s.nombre_adultes || 0 : null;
+  const enfants = detail ? s.nombre_enfants || 0 : null;
+  const fideles = s.nombre_fideles ?? (adultes || 0) + (enfants || 0);
+  const stars = s.nombre_stars || 0;
+  return { adultes, enfants, fideles, stars, total: fideles + stars };
+};
+
+function Section({ id, titre, sousTitre, icone: Icone, ouvert, onToggle, children }) {
+  return (
+    <section className="rounded-2xl border bg-card shadow-sm">
+      <button type="button" onClick={onToggle} aria-expanded={ouvert} aria-controls={id} data-testid={`section-${id}`}
+        className="flex w-full items-center gap-3 px-4 py-4 text-left sm:px-5">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icone className="h-4 w-4" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{titre}</span>
+          {sousTitre && <span className="block text-xs text-muted-foreground">{sousTitre}</span>}
+        </span>
+        <ChevronDown className={`h-5 w-5 text-muted-foreground transition-transform ${ouvert ? 'rotate-180' : ''}`} />
+      </button>
+      {ouvert && <div id={id} className="border-t px-4 pb-5 pt-4 sm:px-5">{children}</div>}
+    </section>
+  );
+}
+
+const useOuvert = (cle, defaut) => {
+  const [v, setV] = useState(() => { try { const s = localStorage.getItem(cle); return s === null ? defaut : s === '1'; } catch { return defaut; } });
+  const basculer = () => setV((x) => { try { localStorage.setItem(cle, x ? '0' : '1'); } catch { /* sans stockage */ } return !x; });
+  return [v, basculer];
+};
+
+const champ = 'h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/30';
+
+export default function CulteStatsPage() {
   const user = getUser();
-  
-  const [loading, setLoading] = useState(false);
-  const [stats, setStats] = useState([]);
-  const [summary, setSummary] = useState(null);
-  const [cities, setCities] = useState([]);
-  
-  // Form state
-  const [selectedDate, setSelectedDate] = useState('');
-  const [culte1Adultes, setCulte1Adultes] = useState(0);
-  const [culte1Enfants, setCulte1Enfants] = useState(0);
-  const [culte1Stars, setCulte1Stars] = useState(0);
-  const [culte1Commentaire, setCulte1Commentaire] = useState('');
-  const [culte2Adultes, setCulte2Adultes] = useState(0);
-  const [culte2Enfants, setCulte2Enfants] = useState(0);
-  const [culte2Stars, setCulte2Stars] = useState(0);
-  const [culte2Commentaire, setCulte2Commentaire] = useState('');
-  const [ejpAdultes, setEjpAdultes] = useState(0);
-  const [ejpEnfants, setEjpEnfants] = useState(0);
-  const [ejpStars, setEjpStars] = useState(0);
-  const [ejpCommentaire, setEjpCommentaire] = useState('');
-  const [evenementAdultes, setEvenementAdultes] = useState(0);
-  const [evenementEnfants, setEvenementEnfants] = useState(0);
-  const [evenementStars, setEvenementStars] = useState(0);
-  const [evenementCommentaire, setEvenementCommentaire] = useState('');
-  
-  // Filters
-  const [filterDate, setFilterDate] = useState('');
-  const [filterType, setFilterType] = useState('all');
-  const [filterVille, setFilterVille] = useState(() => {
-    // Récupérer le filtre ville depuis localStorage (venant du dashboard)
-    const savedFilter = localStorage.getItem('culte_stats_filter_city');
-    if (savedFilter && savedFilter !== 'all') {
-      return savedFilter;
-    }
-    return 'all';
-  });
-  
-  // Edit mode
-  const [editingId, setEditingId] = useState(null);
-  const [editAdultes, setEditAdultes] = useState(0);
-  const [editEnfants, setEditEnfants] = useState(0);
-  const [editStars, setEditStars] = useState(0);
+  const global = ['super_admin', 'pasteur'].includes(user?.role);
+  const { selectedCity } = useSelectedCity();
+  const { cities } = useCities();
+  // Pasteur / Administrateur : la ville suit le sélecteur du haut ; les autres comptes restent sur leur ville
+  const ville = global ? (selectedCity && selectedCity !== 'all' ? selectedCity : null) : (user?.city || null);
+
+  const [stats, setStats] = useState(null);
+  const [recharge, setRecharge] = useState(0);
+  const [mesures, setMesures] = useState(['total']);
+  const [culte, setCulte] = useState('all');
+  const [periode, setPeriode] = useState('12');
+  const [saisieOuverte, basculerSaisie] = useOuvert('cultes_saisie_ouverte', false);
+  const [tableOuverte, basculerTable] = useOuvert('cultes_table_ouverte', false);
+
+  // Saisie
+  const [date, setDate] = useState('');
+  const [villeSaisie, setVilleSaisie] = useState('');
+  const [saisie, setSaisie] = useState(() => Object.fromEntries(CULTES.map((c) => [c.id, { ...VIDE }])));
+  const [envoi, setEnvoi] = useState(false);
+  // Tableau
+  const [edition, setEdition] = useState(null);
+  const [filtreDate, setFiltreDate] = useState('');
 
   useEffect(() => {
-    if (!user || !['accueil', 'super_admin', 'pasteur', 'responsable_eglise'].includes(user.role)) {
-      navigate('/dashboard');
-      return;
-    }
-    loadData();
-    loadCities();
-    // Nettoyer le filtre sauvegardé après lecture
-    localStorage.removeItem('culte_stats_filter_city');
-    // eslint-disable-next-line
-  }, []);
+    setStats(null);
+    getCulteStats(ville).then((d) => setStats(Array.isArray(d) ? d : [])).catch(() => { setStats([]); toast.error('Chargement des statistiques impossible.'); });
+  }, [ville, recharge]);
+  useEffect(() => { if (ville) setVilleSaisie(ville); }, [ville]);
 
-  // Recharger les données quand le filtre ville change
-  useEffect(() => {
-    if (user) {
-      loadData();
-    }
-    // eslint-disable-next-line
-  }, [filterVille]);
-  
-  const loadCities = async () => {
-    try {
-      const citiesData = await getCities();
-      setCities(citiesData || []);
-    } catch (error) {
-      console.error('Error loading cities:', error);
-      setCities([]);
-    }
-  };
+  const liste = useMemo(() => (stats || []).map((s) => ({ ...s, type: typeDe(s.type_culte), v: valeurs(s) })), [stats]);
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      // Get fresh user data from localStorage
-      const currentUser = getUser();
-      if (!currentUser) {
-        console.error('No user found in localStorage');
-        setStats([]);
-        setSummary({ summary: [], global_stats: { total_dimanches: 0, avg_fideles_per_dimanche: 0, avg_stars_per_dimanche: 0, avg_total_per_dimanche: 0 } });
-        setLoading(false);
-        return;
-      }
-      
-      // Déterminer la ville à charger en tenant compte du filtre
-      let cityToLoad;
-      if (filterVille && filterVille !== 'all') {
-        // Si un filtre ville est appliqué, l'utiliser
-        cityToLoad = filterVille;
-      } else if (['super_admin', 'pasteur'].includes(currentUser.role)) {
-        // Pasteur et Super Admin voient TOUTES les villes par défaut
-        cityToLoad = null;
-      } else {
-        // Responsable d'église et Accueil voient UNIQUEMENT leur ville
-        cityToLoad = currentUser.city;
-      }
-      
-      console.log('Loading culte stats for:', cityToLoad ? `ville ${cityToLoad}` : 'TOUTES les villes');
-      
-      const [statsData, summaryData] = await Promise.all([
-        getCulteStats(cityToLoad),
-        getCulteStatsSummary(cityToLoad)
-      ]);
-      
-      console.log('Stats loaded:', statsData?.length || 0, 'records');
-      setStats(statsData || []);
-      setSummary(summaryData || { summary: [], global_stats: { total_dimanches: 0, avg_fideles_per_dimanche: 0, avg_stars_per_dimanche: 0, avg_total_per_dimanche: 0 } });
-    } catch (error) {
-      console.error('Error loading data:', error);
-      // Ne pas afficher d'erreur si c'est juste qu'il n'y a pas encore de données
-      setStats([]);
-      setSummary({ summary: [], global_stats: { total_dimanches: 0, avg_fideles_per_dimanche: 0, avg_stars_per_dimanche: 0, avg_total_per_dimanche: 0 } });
-    } finally {
-      setLoading(false);
-    }
-  };
+  // Indicateurs : moyennes par dimanche (toutes les villes affichées additionnées pour un même dimanche)
+  const kpi = useMemo(() => {
+    const parDate = {};
+    liste.forEach((s) => { const d = (parDate[s.date] ||= { fideles: 0, stars: 0 }); d.fideles += s.v.fideles; d.stars += s.v.stars; });
+    const jours = Object.values(parDate);
+    const moy = (k) => (jours.length ? Math.round((jours.reduce((a, d) => a + d[k], 0) / jours.length) * 10) / 10 : 0);
+    return { dimanches: jours.length, fideles: moy('fideles'), stars: moy('stars'), total: Math.round((moy('fideles') + moy('stars')) * 10) / 10 };
+  }, [liste]);
 
-  const handleSubmit = async (e) => {
+  // Moyenne mensuelle : somme du mois ÷ nombre de dimanches saisis dans le mois
+  const mensuel = useMemo(() => {
+    const parMois = {};
+    liste.filter((s) => culte === 'all' || s.type === culte).forEach((s) => {
+      const m = (s.date || '').slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(m)) return;
+      const o = (parMois[m] ||= { mois: m, dates: new Set(), adultes: 0, enfants: 0, stars: 0, fideles: 0, total: 0 });
+      o.dates.add(s.date);
+      MESURES.forEach((x) => { o[x.id] += s.v[x.id] || 0; });
+    });
+    let lignes = Object.values(parMois).sort((a, b) => a.mois.localeCompare(b.mois)).map((o) => {
+      const r = { mois: o.mois, dimanches: o.dates.size };
+      MESURES.forEach((x) => { r[x.id] = Math.round((o[x.id] / o.dates.size) * 10) / 10; });
+      return r;
+    });
+    if (periode !== 'all') lignes = lignes.slice(-Number(periode));
+    return lignes;
+  }, [liste, culte, periode]);
+
+  const basculerMesure = (id) => setMesures((m) => (m.includes(id) ? (m.length > 1 ? m.filter((x) => x !== id) : m) : MESURES.map((x) => x.id).filter((x) => m.includes(x) || x === id)));
+  const mesuresAffichees = MESURES.filter((x) => mesures.includes(x.id));
+
+  const enregistrer = async (e) => {
     e.preventDefault();
-    
-    if (!selectedDate) {
-      toast.error('Veuillez sélectionner une date');
-      return;
-    }
-    
-    setLoading(true);
+    const villeCible = global ? villeSaisie : user?.city;
+    if (!date) { toast.error('Choisissez la date du dimanche.'); return; }
+    if (!villeCible) { toast.error('Choisissez la ville.'); return; }
+    const aEnvoyer = CULTES.map((c) => ({ c, s: saisie[c.id] })).filter(({ s }) => n(s.adultes) + n(s.enfants) + n(s.stars) > 0);
+    if (!aEnvoyer.length) { toast.error('Saisissez au moins un nombre.'); return; }
+    const deja = liste.filter((s) => s.date === date && s.ville === villeCible && aEnvoyer.some(({ c }) => c.id === s.type));
+    if (deja.length && !window.confirm(`Des chiffres existent déjà pour ce dimanche à ${villeCible} (${deja.map((s) => s.type).join(', ')}). Ajouter quand même ?`)) return;
+    setEnvoi(true);
     try {
-      // Create stats for each culte
-      const promises = [];
-      
-      const culte1Total = parseInt(culte1Adultes) + parseInt(culte1Enfants);
-      if (culte1Total > 0 || culte1Stars > 0) {
-        promises.push(createCulteStats({
-          date: selectedDate,
-          ville: user.city,
-          type_culte: 'Culte 1',
-          nombre_fideles: culte1Total,
-          nombre_adultes: parseInt(culte1Adultes),
-          nombre_enfants: parseInt(culte1Enfants),
-          nombre_stars: parseInt(culte1Stars),
-          commentaire: culte1Commentaire || null
-        }));
-      }
-      
-      const culte2Total = parseInt(culte2Adultes) + parseInt(culte2Enfants);
-      if (culte2Total > 0 || culte2Stars > 0) {
-        promises.push(createCulteStats({
-          date: selectedDate,
-          ville: user.city,
-          type_culte: 'Culte 2',
-          nombre_fideles: culte2Total,
-          nombre_adultes: parseInt(culte2Adultes),
-          nombre_enfants: parseInt(culte2Enfants),
-          nombre_stars: parseInt(culte2Stars),
-          commentaire: culte2Commentaire || null
-        }));
-      }
-      
-      const ejpTotal = parseInt(ejpAdultes) + parseInt(ejpEnfants);
-      if (ejpTotal > 0 || ejpStars > 0) {
-        promises.push(createCulteStats({
-          date: selectedDate,
-          ville: user.city,
-          type_culte: 'EJP',
-          nombre_fideles: ejpTotal,
-          nombre_adultes: parseInt(ejpAdultes),
-          nombre_enfants: parseInt(ejpEnfants),
-          nombre_stars: parseInt(ejpStars),
-          commentaire: ejpCommentaire || null
-        }));
-      }
-      
-      const evenementTotal = parseInt(evenementAdultes) + parseInt(evenementEnfants);
-      if (evenementTotal > 0 || evenementStars > 0) {
-        promises.push(createCulteStats({
-          date: selectedDate,
-          ville: user.city,
-          type_culte: 'Événements spéciaux',
-          nombre_fideles: evenementTotal,
-          nombre_adultes: parseInt(evenementAdultes),
-          nombre_enfants: parseInt(evenementEnfants),
-          nombre_stars: parseInt(evenementStars),
-          commentaire: evenementCommentaire || null
-        }));
-      }
-      
-      // Wait for all stats to be created
-      await Promise.all(promises);
-      
-      // Reset form
-      setSelectedDate('');
-      setCulte1Adultes(0);
-      setCulte1Enfants(0);
-      setCulte1Stars(0);
-      setCulte1Commentaire('');
-      setCulte2Adultes(0);
-      setCulte2Enfants(0);
-      setCulte2Stars(0);
-      setCulte2Commentaire('');
-      setEjpAdultes(0);
-      setEjpEnfants(0);
-      setEjpStars(0);
-      setEjpCommentaire('');
-      setEvenementAdultes(0);
-      setEvenementEnfants(0);
-      setEvenementStars(0);
-      setEvenementCommentaire('');
-      
-      // Reload data immediately - get fresh user data
-      const currentUser = getUser();
-      const userCity = currentUser?.city || null;
-      const [statsData, summaryData] = await Promise.all([
-        getCulteStats(userCity),
-        getCulteStatsSummary(userCity)
-      ]);
-      
-      setStats(statsData || []);
-      setSummary(summaryData || { summary: [], global_stats: { total_dimanches: 0, avg_fideles_per_dimanche: 0, avg_stars_per_dimanche: 0, avg_total_per_dimanche: 0 } });
-      
-      toast.success('Statistiques enregistrées avec succès!');
-    } catch (error) {
-      console.error('Error saving stats:', error);
-      toast.error('Erreur lors de l\'enregistrement');
-    } finally {
-      setLoading(false);
-    }
+      await Promise.all(aEnvoyer.map(({ c, s }) => createCulteStats({
+        date, ville: villeCible, type_culte: c.id,
+        nombre_fideles: n(s.adultes) + n(s.enfants), nombre_adultes: n(s.adultes), nombre_enfants: n(s.enfants), nombre_stars: n(s.stars),
+        commentaire: s.commentaire.trim() || null,
+      })));
+      toast.success(`Statistiques du ${new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR')} enregistrées (${villeCible}).`);
+      setDate(''); setSaisie(Object.fromEntries(CULTES.map((c) => [c.id, { ...VIDE }])));
+      setRecharge((x) => x + 1);
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "L'enregistrement a échoué.");
+    } finally { setEnvoi(false); }
   };
 
-  const handleUpdate = async (statId, adultes, enfants, stars) => {
-    setLoading(true);
+  const modifier = async () => {
+    const { id, adultes, enfants, stars } = edition;
     try {
-      const totalFideles = parseInt(adultes) + parseInt(enfants);
-      await updateCulteStats(statId, {
-        nombre_fideles: totalFideles,
-        nombre_adultes: parseInt(adultes),
-        nombre_enfants: parseInt(enfants),
-        nombre_stars: parseInt(stars)
-      });
-      
-      setEditingId(null);
-      
-      // Reload data immediately - get fresh user data
-      const currentUser = getUser();
-      const userCity = currentUser?.city || null;
-      const [statsData, summaryData] = await Promise.all([
-        getCulteStats(userCity),
-        getCulteStatsSummary(userCity)
-      ]);
-      
-      setStats(statsData || []);
-      setSummary(summaryData || { summary: [], global_stats: { total_dimanches: 0, avg_fideles_per_dimanche: 0, avg_stars_per_dimanche: 0, avg_total_per_dimanche: 0 } });
-      
-      toast.success('Statistique mise à jour!');
-    } catch (error) {
-      console.error('Error updating stat:', error);
-      toast.error('Erreur lors de la mise à jour');
-    } finally {
-      setLoading(false);
-    }
+      await updateCulteStats(id, { nombre_adultes: n(adultes), nombre_enfants: n(enfants), nombre_stars: n(stars), nombre_fideles: n(adultes) + n(enfants) });
+      toast.success('Statistique mise à jour.'); setEdition(null); setRecharge((x) => x + 1);
+    } catch { toast.error('Mise à jour impossible.'); }
+  };
+  const supprimer = async (s) => {
+    if (!window.confirm(`Supprimer ${s.type} du ${new Date(`${s.date}T12:00:00`).toLocaleDateString('fr-FR')} (${s.ville}) ?`)) return;
+    try { await deleteCulteStats(s.id); toast.success('Statistique supprimée.'); setRecharge((x) => x + 1); } catch { toast.error('Suppression impossible.'); }
   };
 
-  const handleDelete = async (statId) => {
-    if (!window.confirm('Êtes-vous sûr de vouloir supprimer cette statistique?')) {
-      return;
-    }
-    
-    setLoading(true);
-    try {
-      await deleteCulteStats(statId);
-      
-      // Reload data immediately - get fresh user data
-      const currentUser = getUser();
-      const userCity = currentUser?.city || null;
-      const [statsData, summaryData] = await Promise.all([
-        getCulteStats(userCity),
-        getCulteStatsSummary(userCity)
-      ]);
-      
-      setStats(statsData || []);
-      setSummary(summaryData || { summary: [], global_stats: { total_dimanches: 0, avg_fideles_per_dimanche: 0, avg_stars_per_dimanche: 0, avg_total_per_dimanche: 0 } });
-      
-      toast.success('Statistique supprimée!');
-    } catch (error) {
-      console.error('Error deleting stat:', error);
-      toast.error('Erreur lors de la suppression');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Filter stats for table
-  const filteredStats = stats.filter(stat => {
-    if (filterDate && stat.date !== filterDate) return false;
-    if (filterType !== 'all' && stat.type_culte !== filterType) return false;
-    if (filterVille !== 'all' && stat.ville !== filterVille) return false;
-    return true;
-  });
-
-  if (loading && !stats.length) {
-    return (
-      <Layout>
-        <div className="flex flex-col justify-center items-center h-64 space-y-4">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
-          <p className="text-gray-600">Chargement des statistiques...</p>
-          <p className="text-sm text-gray-400">Cela peut prendre quelques secondes</p>
-        </div>
-      </Layout>
-    );
-  }
+  const lignesTable = liste.filter((s) => (!filtreDate || s.date === filtreDate) && (culte === 'all' || s.type === culte));
+  const set = (c, k, v) => setSaisie((x) => ({ ...x, [c]: { ...x[c], [k]: v } }));
 
   return (
     <Layout>
-      <div className="space-y-6">
-        <div className="flex justify-between items-start flex-wrap gap-3">
+      <div className="space-y-5 animate-fade-in">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-3xl font-bold text-gray-900">
-              Statistiques des Cultes
-              {filterVille && filterVille !== 'all' && (
-                <span className="text-indigo-600"> - {filterVille}</span>
-              )}
-            </h2>
-            <p className="text-gray-500 mt-1">
-              Ville: {filterVille && filterVille !== 'all' ? filterVille : 'Toutes les villes'} | Accueil & Intégration
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Statistiques des cultes</h1>
+            <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="cultes-ville">
+              <MapPin className="h-4 w-4" />{ville ? `Église de ${ville}` : 'Toutes les villes'} · Accueil & Intégration
             </p>
           </div>
+          {global && <p className="text-xs text-muted-foreground">Changez de ville avec le sélecteur en haut de page.</p>}
         </div>
 
-        {/* Global Summary KPIs */}
-        {summary && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Dimanches</CardTitle>
-                <Calendar className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{summary.global_stats.total_dimanches}</div>
-              </CardContent>
-            </Card>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <KpiTile label="Dimanches saisis" value={stats ? kpi.dimanches : '–'} icon={Calendar} accent="#257de0" />
+          <KpiTile label="Moy. fidèles / dimanche" value={stats ? kpi.fideles.toLocaleString('fr-FR') : '–'} icon={Users} accent="#6a4ce2" />
+          <KpiTile label="Moy. STARS / dimanche" value={stats ? kpi.stars.toLocaleString('fr-FR') : '–'} icon={Star} accent="#f2a600" />
+          <KpiTile label="Moy. total / dimanche" value={stats ? kpi.total.toLocaleString('fr-FR') : '–'} icon={BarChart3} accent="#00b894" />
+        </div>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Moy. Fidèles/Dimanche</CardTitle>
-                <Users className="h-4 w-4 text-indigo-500" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-indigo-600">
-                  {summary.global_stats.avg_fideles_per_dimanche}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Moy. STARS/Dimanche</CardTitle>
-                <Star className="h-4 w-4 text-yellow-500" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-yellow-600">
-                  {summary.global_stats.avg_stars_per_dimanche}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Moy. Total/Dimanche</CardTitle>
-                <BarChart3 className="h-4 w-4 text-green-500" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-green-600">
-                  {summary.global_stats.avg_total_per_dimanche}
-                </div>
-              </CardContent>
-            </Card>
+        <ChartCard title="Fréquentation moyenne par mois" subtitle="Moyenne par dimanche saisi dans le mois. Choisissez ce que vous voulez comparer."
+          legend={mesuresAffichees.length > 1 ? <Legend items={mesuresAffichees.map((x) => ({ label: x.label, color: x.couleur }))} /> : null}
+          table={{ columns: [{ key: 'mois', label: 'Mois', format: libMois }, { key: 'dimanches', label: 'Dimanches' }, ...MESURES.map((x) => ({ key: x.id, label: x.label }))], rows: [...mensuel].reverse() }}>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {MESURES.map((x) => {
+              const actif = mesures.includes(x.id);
+              return (
+                <button key={x.id} type="button" onClick={() => basculerMesure(x.id)} aria-pressed={actif} data-testid={`mesure-${x.id}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition ${actif ? 'border-foreground bg-foreground text-background' : 'bg-card text-muted-foreground hover:text-foreground'}`}>
+                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: x.couleur }} />{x.label}
+                </button>
+              );
+            })}
           </div>
-        )}
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <select value={culte} onChange={(e) => setCulte(e.target.value)} className="h-9 rounded-md border bg-card px-2 text-sm" aria-label="Culte">
+              <option value="all">Tous les cultes</option>
+              {CULTES.map((c) => <option key={c.id} value={c.id}>{c.titre}</option>)}
+            </select>
+            <div className="inline-flex rounded-lg border bg-card p-0.5">
+              {PERIODES.map(([id, l]) => (
+                <button key={id} type="button" onClick={() => setPeriode(id)}
+                  className={`rounded-md px-2.5 py-1 text-sm font-medium ${periode === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>{l}</button>
+              ))}
+            </div>
+          </div>
+          {!stats ? <div className="h-72 animate-pulse rounded-xl bg-muted" /> : mensuel.length ? (
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart key={mesures.join('-')} data={mensuel} margin={{ top: 8, right: 8, left: -12, bottom: 0 }} barGap={2}>
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+                <XAxis dataKey="mois" tickFormatter={libMois} tick={AXIS} tickLine={false} axisLine={false} minTickGap={8} />
+                <YAxis allowDecimals={false} tick={AXIS} tickLine={false} axisLine={false} />
+                <Tooltip cursor={{ fill: 'hsl(var(--muted))' }}
+                  content={<ChartTooltip labelFormatter={(m, p) => `${libMois(m)} · ${p?.[0]?.payload?.dimanches || 0} dimanche(s)`} />} />
+                {mesuresAffichees.map((x) => <Bar key={x.id} dataKey={x.id} name={x.label} fill={x.couleur} radius={[4, 4, 0, 0]} maxBarSize={36} />)}
+              </BarChart>
+            </ResponsiveContainer>
+          ) : <div className="flex h-48 items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground">Aucune statistique pour cette sélection.</div>}
+        </ChartCard>
 
-        {/* Form to Add New Stats */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <Plus className="h-5 w-5 mr-2" />
-              Ajouter les Statistiques d'un Dimanche
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Date du Dimanche</label>
-                <input
-                  type="date"
-                  className="w-full border rounded px-3 py-2"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Culte 1 */}
-                <div className="border rounded-lg p-4 space-y-3">
-                  <h4 className="font-semibold text-indigo-600">Culte 1</h4>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Adultes</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={culte1Adultes}
-                      onChange={(e) => setCulte1Adultes(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Enfants</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={culte1Enfants}
-                      onChange={(e) => setCulte1Enfants(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">STARS</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={culte1Stars}
-                      onChange={(e) => setCulte1Stars(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Commentaire (optionnel)</label>
-                    <textarea
-                      rows="2"
-                      className="w-full border rounded px-3 py-2"
-                      value={culte1Commentaire}
-                      onChange={(e) => setCulte1Commentaire(e.target.value)}
-                      placeholder="Observations, événements particuliers..."
-                    />
-                  </div>
-                  <div className="pt-2 border-t">
-                    <p className="text-sm text-gray-600">Fidèles: {parseInt(culte1Adultes || 0) + parseInt(culte1Enfants || 0)}</p>
-                    <p className="text-sm font-medium text-indigo-600">Total: {parseInt(culte1Adultes || 0) + parseInt(culte1Enfants || 0) + parseInt(culte1Stars || 0)}</p>
-                  </div>
-                </div>
-
-                {/* Culte 2 */}
-                <div className="border rounded-lg p-4 space-y-3">
-                  <h4 className="font-semibold text-purple-600">Culte 2</h4>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Adultes</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={culte2Adultes}
-                      onChange={(e) => setCulte2Adultes(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Enfants</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={culte2Enfants}
-                      onChange={(e) => setCulte2Enfants(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">STARS</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={culte2Stars}
-                      onChange={(e) => setCulte2Stars(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Commentaire (optionnel)</label>
-                    <textarea
-                      rows="2"
-                      className="w-full border rounded px-3 py-2"
-                      value={culte2Commentaire}
-                      onChange={(e) => setCulte2Commentaire(e.target.value)}
-                      placeholder="Observations, événements particuliers..."
-                    />
-                  </div>
-                  <div className="pt-2 border-t">
-                    <p className="text-sm text-gray-600">Fidèles: {parseInt(culte2Adultes || 0) + parseInt(culte2Enfants || 0)}</p>
-                    <p className="text-sm font-medium text-purple-600">Total: {parseInt(culte2Adultes || 0) + parseInt(culte2Enfants || 0) + parseInt(culte2Stars || 0)}</p>
-                  </div>
-                </div>
-
-                {/* EJP */}
-                <div className="border rounded-lg p-4 space-y-3">
-                  <h4 className="font-semibold text-green-600">Culte EJP</h4>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Adultes</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={ejpAdultes}
-                      onChange={(e) => setEjpAdultes(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Enfants</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={ejpEnfants}
-                      onChange={(e) => setEjpEnfants(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">STARS</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={ejpStars}
-                      onChange={(e) => setEjpStars(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Commentaire (optionnel)</label>
-                    <textarea
-                      rows="2"
-                      className="w-full border rounded px-3 py-2"
-                      value={ejpCommentaire}
-                      onChange={(e) => setEjpCommentaire(e.target.value)}
-                      placeholder="Observations, événements particuliers..."
-                    />
-                  </div>
-                  <div className="pt-2 border-t">
-                    <p className="text-sm text-gray-600">Fidèles: {parseInt(ejpAdultes || 0) + parseInt(ejpEnfants || 0)}</p>
-                    <p className="text-sm font-medium text-green-600">Total: {parseInt(ejpAdultes || 0) + parseInt(ejpEnfants || 0) + parseInt(ejpStars || 0)}</p>
-                  </div>
-                </div>
-
-                {/* Événements spéciaux */}
-                <div className="border rounded-lg p-4 space-y-3">
-                  <h4 className="font-semibold text-orange-600">Événements spéciaux</h4>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Adultes</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={evenementAdultes}
-                      onChange={(e) => setEvenementAdultes(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Enfants</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={evenementEnfants}
-                      onChange={(e) => setEvenementEnfants(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">STARS</label>
-                    <input
-                      type="number"
-                      min="0"
-                      className="w-full border rounded px-3 py-2"
-                      value={evenementStars}
-                      onChange={(e) => setEvenementStars(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Commentaire (optionnel)</label>
-                    <textarea
-                      rows="2"
-                      className="w-full border rounded px-3 py-2"
-                      value={evenementCommentaire}
-                      onChange={(e) => setEvenementCommentaire(e.target.value)}
-                      placeholder="Type d'événement, observations..."
-                    />
-                  </div>
-                  <div className="pt-2 border-t">
-                    <p className="text-sm text-gray-600">Fidèles: {parseInt(evenementAdultes || 0) + parseInt(evenementEnfants || 0)}</p>
-                    <p className="text-sm font-medium text-orange-600">Total: {parseInt(evenementAdultes || 0) + parseInt(evenementEnfants || 0) + parseInt(evenementStars || 0)}</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-blue-50 p-3 rounded-lg">
-                <p className="text-sm font-medium text-blue-800">
-                  Total Général: {
-                    parseInt(culte1Adultes || 0) + parseInt(culte1Enfants || 0) + parseInt(culte1Stars || 0) +
-                    parseInt(culte2Adultes || 0) + parseInt(culte2Enfants || 0) + parseInt(culte2Stars || 0) +
-                    parseInt(ejpAdultes || 0) + parseInt(ejpEnfants || 0) + parseInt(ejpStars || 0) +
-                    parseInt(evenementAdultes || 0) + parseInt(evenementEnfants || 0) + parseInt(evenementStars || 0)
-                  }
-                </p>
-              </div>
-
-              <Button type="submit" disabled={loading} className="w-full">
-                <Plus className="h-4 w-4 mr-2" />
-                {loading ? 'Enregistrement...' : 'Enregistrer les Statistiques'}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        {/* Filters */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <Filter className="h-5 w-5 mr-2" />
-              Filtrer les Statistiques
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Date</label>
-                <input
-                  type="date"
-                  className="w-full border rounded px-3 py-2"
-                  value={filterDate}
-                  onChange={(e) => setFilterDate(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Type de Culte</label>
-                <Select value={filterType} onValueChange={setFilterType}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tous les cultes</SelectItem>
-                    <SelectItem value="Culte 1">Culte 1</SelectItem>
-                    <SelectItem value="Culte 2">Culte 2</SelectItem>
-                    <SelectItem value="EJP">EJP</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {/* Filtre Ville - uniquement pour Pasteur et Super Admin */}
-              {['super_admin', 'pasteur'].includes(user?.role) && (
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Ville</label>
-                  <Select value={filterVille} onValueChange={setFilterVille}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Toutes les villes</SelectItem>
-                      {cities.map((city) => (
-                        <SelectItem key={city.id} value={city.name}>
-                          {city.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+        <Section id="saisie" titre="Saisir les statistiques d'un dimanche" sousTitre={global ? (ville ? `Ville : ${ville}` : 'Choisissez la ville dans le formulaire') : `Ville : ${user?.city || ''}`}
+          icone={Plus} ouvert={saisieOuverte} onToggle={basculerSaisie}>
+          <form onSubmit={enregistrer} className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1.5 text-sm font-medium">Date du dimanche
+                <input type="date" className={champ} value={date} onChange={(e) => setDate(e.target.value)} data-testid="saisie-date" />
+              </label>
+              {global && (
+                <label className="space-y-1.5 text-sm font-medium">Ville
+                  <select className={champ} value={villeSaisie} onChange={(e) => setVilleSaisie(e.target.value)} data-testid="saisie-ville">
+                    <option value="">Choisissez</option>
+                    {(cities || []).map((c) => <option key={c.id || c.name} value={c.name}>{c.name}</option>)}
+                  </select>
+                </label>
               )}
             </div>
-            <Button 
-              variant="outline" 
-              className="mt-4"
-              onClick={() => {
-                setFilterDate('');
-                setFilterType('all');
-                if (['super_admin', 'pasteur'].includes(user?.role)) {
-                  setFilterVille('all');
-                }
-              }}
-            >
-              Réinitialiser les filtres
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* Detailed Stats Table with Edit/Delete */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BarChart3 className="h-5 w-5" />
-              Toutes les Statistiques (Détaillées)
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left py-3 px-4">Date</th>
-                    <th className="text-left py-3 px-4">Ville</th>
-                    <th className="text-left py-3 px-4">Type de Culte</th>
-                    <th className="text-center py-3 px-4">Fidèles Adultes</th>
-                    <th className="text-center py-3 px-4">STARS</th>
-                    <th className="text-center py-3 px-4">Total Adultes</th>
-                    <th className="text-center py-3 px-4">Enfants</th>
-                    <th className="text-center py-3 px-4">Total Général</th>
-                    <th className="text-left py-3 px-4">Commentaire</th>
-                    <th className="text-right py-3 px-4">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredStats.map((stat) => {
-                    const isEditing = editingId === stat.id;
-                    
-                    return (
-                      <tr key={stat.id} className="border-b hover:bg-gray-50">
-                        <td className="py-3 px-4">{stat.date}</td>
-                        <td className="py-3 px-4 text-gray-600">{stat.ville}</td>
-                        <td className="py-3 px-4 font-medium">{stat.type_culte}</td>
-                        {/* Fidèles Adultes */}
-                        <td className="text-center py-3 px-4">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              value={editAdultes}
-                              onChange={(e) => setEditAdultes(e.target.value)}
-                              className="w-20 px-2 py-1 border rounded text-center"
-                              min="0"
-                            />
-                          ) : (
-                            stat.nombre_adultes || 0
-                          )}
-                        </td>
-                        {/* STARS */}
-                        <td className="text-center py-3 px-4 text-yellow-600">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              value={editStars}
-                              onChange={(e) => setEditStars(e.target.value)}
-                              className="w-20 px-2 py-1 border rounded text-center"
-                              min="0"
-                            />
-                          ) : (
-                            stat.nombre_stars
-                          )}
-                        </td>
-                        {/* Total Adultes = Fidèles Adultes + STARS */}
-                        <td className="text-center py-3 px-4 font-medium text-blue-600">
-                          {isEditing ? (
-                            parseInt(editAdultes || 0) + parseInt(editStars || 0)
-                          ) : (
-                            (stat.nombre_adultes || 0) + stat.nombre_stars
-                          )}
-                        </td>
-                        {/* Enfants */}
-                        <td className="text-center py-3 px-4">
-                          {isEditing ? (
-                            <input
-                              type="number"
-                              value={editEnfants}
-                              onChange={(e) => setEditEnfants(e.target.value)}
-                              className="w-20 px-2 py-1 border rounded text-center"
-                              min="0"
-                            />
-                          ) : (
-                            stat.nombre_enfants || 0
-                          )}
-                        </td>
-                        {/* Total Général = Total Adultes + Enfants */}
-                        <td className="text-center py-3 px-4 font-bold text-green-600">
-                          {isEditing ? (
-                            parseInt(editAdultes || 0) + parseInt(editStars || 0) + parseInt(editEnfants || 0)
-                          ) : (
-                            (stat.nombre_adultes || 0) + stat.nombre_stars + (stat.nombre_enfants || 0)
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-sm text-gray-600 max-w-xs">
-                          {stat.commentaire ? (
-                            <span className="italic">{stat.commentaire}</span>
-                          ) : (
-                            <span className="text-gray-400">-</span>
-                          )}
-                        </td>
-                        <td className="text-right py-3 px-4">
-                          {isEditing ? (
-                            <div className="flex gap-2 justify-end">
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  handleUpdate(stat.id, editAdultes, editEnfants, editStars);
-                                }}
-                                disabled={loading}
-                              >
-                                Enregistrer
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setEditingId(null)}
-                                disabled={loading}
-                              >
-                                Annuler
-                              </Button>
-                            </div>
-                          ) : (
-                            <div className="flex gap-2 justify-end">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setEditingId(stat.id);
-                                  setEditAdultes(stat.nombre_adultes || 0);
-                                  setEditEnfants(stat.nombre_enfants || 0);
-                                  setEditStars(stat.nombre_stars);
-                                }}
-                              >
-                                <Edit2 className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleDelete(stat.id)}
-                                className="text-red-600 hover:text-red-700"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              {CULTES.map((c) => {
+                const s = saisie[c.id];
+                return (
+                  <fieldset key={c.id} className="space-y-2.5 rounded-xl border p-3.5">
+                    <legend className={`px-1 text-sm font-semibold ${c.couleur}`}>{c.titre}</legend>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[['adultes', 'Adultes'], ['enfants', 'Enfants'], ['stars', 'STARS']].map(([k, l]) => (
+                        <label key={k} className="space-y-1 text-xs font-medium text-muted-foreground">{l}
+                          <input type="number" min="0" inputMode="numeric" className={`${champ} px-2 text-foreground`} value={s[k] || ''} placeholder="0"
+                            onChange={(e) => set(c.id, k, e.target.value)} data-testid={`saisie-${c.id}-${k}`} />
+                        </label>
+                      ))}
+                    </div>
+                    <textarea rows={2} className={`${champ} h-auto py-2`} placeholder="Commentaire (facultatif)" value={s.commentaire} onChange={(e) => set(c.id, 'commentaire', e.target.value)} />
+                    <p className="text-xs text-muted-foreground">Fidèles {n(s.adultes) + n(s.enfants)} · <span className="font-semibold text-foreground">Total {n(s.adultes) + n(s.enfants) + n(s.stars)}</span></p>
+                  </fieldset>
+                );
+              })}
             </div>
-            {filteredStats.length === 0 && (
-              <p className="text-center text-gray-500 py-8">
-                Aucune statistique trouvée
-              </p>
-            )}
-          </CardContent>
-        </Card>
+            <Button type="submit" disabled={envoi} className="w-full sm:w-auto" data-testid="saisie-enregistrer">{envoi ? 'Enregistrement…' : 'Enregistrer'}</Button>
+          </form>
+        </Section>
 
-        {/* Evolution Chart */}
-        {summary && summary.summary.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Évolution des Cultes</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <LineChart data={summary.summary.slice(0, 20).reverse()}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
-                  <Line type="monotone" dataKey="total_fideles" stroke="#6366f1" strokeWidth={2} name="Fidèles" />
-                  <Line type="monotone" dataKey="total_stars" stroke="#eab308" strokeWidth={2} name="STARS" />
-                  <Line type="monotone" dataKey="total_general" stroke="#10b981" strokeWidth={2} name="Total" />
-                </LineChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        )}
+        <Section id="tableau" titre="Détail par dimanche" sousTitre={stats ? `${lignesTable.length} saisie(s)` : 'Chargement…'} icone={Calendar} ouvert={tableOuverte} onToggle={basculerTable}>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <input type="date" className={`${champ} w-auto`} value={filtreDate} onChange={(e) => setFiltreDate(e.target.value)} aria-label="Filtrer par date" />
+            {filtreDate && <Button variant="ghost" size="sm" onClick={() => setFiltreDate('')}><X className="mr-1 h-4 w-4" />Toutes les dates</Button>}
+            <span className="text-xs text-muted-foreground">Le filtre « culte » du graphique s'applique aussi ici.</span>
+          </div>
+          <div className="max-h-[520px] overflow-auto rounded-lg border">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead className="sticky top-0 bg-muted/90 text-left text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
+                <tr><th className="px-3 py-2">Date</th><th className="px-3 py-2">Ville</th><th className="px-3 py-2">Culte</th><th className="px-3 py-2 text-right">Adultes</th><th className="px-3 py-2 text-right">Enfants</th><th className="px-3 py-2 text-right">STARS</th><th className="px-3 py-2 text-right">Total</th><th className="px-3 py-2 text-right">Actions</th></tr>
+              </thead>
+              <tbody className="divide-y">
+                {lignesTable.map((s) => {
+                  const ed = edition?.id === s.id;
+                  return (
+                    <tr key={s.id} className="hover:bg-muted/40">
+                      <td className="px-3 py-2 whitespace-nowrap">{new Date(`${s.date}T12:00:00`).toLocaleDateString('fr-FR')}</td>
+                      <td className="px-3 py-2">{s.ville}</td>
+                      <td className="px-3 py-2">{s.type}{s.commentaire && <p className="max-w-[220px] truncate text-xs text-muted-foreground" title={s.commentaire}>{s.commentaire}</p>}</td>
+                      {['adultes', 'enfants', 'stars'].map((k) => (
+                        <td key={k} className="px-3 py-2 text-right tabular-nums">
+                          {ed ? <input type="number" min="0" className="h-8 w-20 rounded border px-2 text-right" value={edition[k]} onChange={(e) => setEdition({ ...edition, [k]: e.target.value })} />
+                            : (s.v[k] ?? '—')}
+                        </td>
+                      ))}
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">{s.v.total}</td>
+                      <td className="px-3 py-2">
+                        <div className="flex justify-end gap-1">
+                          {ed ? (
+                            <>
+                              <Button size="sm" variant="ghost" onClick={modifier} aria-label="Enregistrer"><Check className="h-4 w-4" /></Button>
+                              <Button size="sm" variant="ghost" onClick={() => setEdition(null)} aria-label="Annuler"><X className="h-4 w-4" /></Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button size="sm" variant="ghost" aria-label="Modifier" onClick={() => setEdition({ id: s.id, adultes: s.v.adultes ?? s.v.fideles, enfants: s.v.enfants ?? 0, stars: s.v.stars })}><Edit2 className="h-4 w-4" /></Button>
+                              <Button size="sm" variant="ghost" aria-label="Supprimer" className="text-red-600 hover:bg-red-50" onClick={() => supprimer(s)}><Trash2 className="h-4 w-4" /></Button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {stats && !lignesTable.length && <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">Aucune saisie.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </Section>
       </div>
     </Layout>
   );
-};
-
-export default CulteStatsPage;
+}

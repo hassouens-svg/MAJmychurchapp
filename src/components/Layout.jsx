@@ -4,7 +4,7 @@ import { logout, getUser, getNotifications, markNotificationRead } from '../util
 import { Button } from './ui/button';
 import {
   Home, Users, UserPlus, MapPin, BarChart3, LogOut, UserX, TrendingUp, Heart, Shield, Bell,
-  Database, ArrowLeft, Menu, LayoutGrid, Church, Map as MapIcon, Contact, Sparkles, Activity, ScrollText, UploadCloud,
+  Database, ArrowLeft, Menu, LayoutGrid, Church, Map as MapIcon, Contact, Sparkles, Activity, ScrollText, UploadCloud, Mail,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -62,6 +62,7 @@ const buildNavItems = (user) => {
     { path: '/cities', label: 'Villes', icon: MapPin, roles: ['super_admin', 'pasteur'], department: null },
     { path: '/gestion-acces', label: 'Gestion des Accès', icon: Shield, roles: ['super_admin', 'responsable_eglise'], department: null },
     { path: '/affectation-responsables-secteur', label: 'Responsables de Secteurs', icon: UserPlus, roles: ['super_admin', 'superviseur_fi'], department: null },
+    { path: '/emails', label: 'E-mails automatiques', icon: Mail, roles: ['super_admin'], department: null },
     { path: '/utilisation', label: "Utilisation de l'appli", icon: Activity, roles: ['super_admin'], department: null },
     { path: '/journaux', label: 'Journaux', icon: ScrollText, roles: ['super_admin'], department: null },
     { path: '/import-donnees', label: 'Import de fichiers', icon: UploadCloud, roles: ['super_admin'], department: null },

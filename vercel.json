@@ -1,9 +1,25 @@
 {
   "functions": {
-    "api/index.py": { "includeFiles": "backend/**", "excludeFiles": "backend/**/__pycache__/**", "maxDuration": 60 }
+    "api/index.py": {
+      "includeFiles": "backend/**",
+      "excludeFiles": "backend/**/__pycache__/**",
+      "maxDuration": 60
+    }
   },
   "rewrites": [
-    { "source": "/api/((?!gate/|settings/).*)", "destination": "/api/index" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/api/((?!gate/|settings/).*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/mails/cron",
+      "schedule": "0 17 * * *"
+    }
   ]
 }
