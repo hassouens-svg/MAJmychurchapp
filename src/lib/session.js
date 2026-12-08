@@ -10,7 +10,9 @@ export const SESSION_USER_ID = 'session-globale';
 const decode = (token) => {
   try {
     const body = token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(body));
+    // Décodage UTF-8 (noms de ville accentués : Besançon…)
+    const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch { return null; }
 };
 
@@ -23,14 +25,68 @@ export const isGateOpen = () => {
 };
 
 export const SESSION_USER = {
-  id: SESSION_USER_ID, username: 'ICC BFC-Italie', role: 'super_admin', city: 'Dijon', is_session_globale: true,
+  id: SESSION_USER_ID, username: 'ICC BFC-Italie', role: 'super_admin', city: 'Dijon', is_session_globale: true, acces: 'complet',
+};
+
+/** Accès de la session en cours : { acces: 'complet' | 'ville', ville } (anciens jetons sans « s » : accès complet). */
+export const gateInfo = () => {
+  const t = getGateToken();
+  const p = t && decode(t);
+  if (!p || p.k !== 'session') return null;
+  return { acces: p.s || 'complet', ville: p.v || null };
+};
+
+/** Accès ville connecté mais ville pas encore choisie. */
+export const needsCityChoice = () => {
+  const g = gateInfo();
+  return !!(g && g.acces === 'ville' && !g.ville);
+};
+
+const sessionUser = (token) => {
+  const p = decode(token) || {};
+  if (p.s === 'ville') {
+    // Même logique que le rôle « Berger d'Église » : l'application n'affiche que la ville choisie
+    return { id: `session-ville-${p.v || ''}`, username: `ICC ${p.v || ''}`.trim(), role: 'responsable_eglise', city: p.v || '', is_session_globale: true, acces: 'ville' };
+  }
+  return SESSION_USER;
 };
 
 export const openSession = (token) => {
   localStorage.setItem(GATE_KEY, token);
   // Session commune : ouvre les modules ordinaires sans nouvelle connexion
   localStorage.setItem('token', token);
-  localStorage.setItem('user', JSON.stringify(SESSION_USER));
+  const user = sessionUser(token);
+  localStorage.setItem('user', JSON.stringify(user));
+  // Filtre de ville des modules : la ville choisie (accès ville) ou toutes les villes
+  localStorage.setItem('selected_city_filter', user.acces === 'ville' ? user.city : 'all');
+};
+
+/** Accès ville : enregistre la ville choisie (jeton signé par le serveur). */
+export const chooseCity = async (ville) => {
+  const r = await fetch('/api/gate/ville', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getGateToken() || ''}` },
+    body: JSON.stringify({ ville }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || 'Choix impossible');
+  ['original_user', 'selected_department', 'selected_role'].forEach((k) => localStorage.removeItem(k));
+  openSession(d.token);
+};
+
+/** Accès ville : revenir à l'écran de choix de la ville (jeton de connexion d'origine, sans ville). */
+export const changeCity = () => {
+  const origine = localStorage.getItem('gate_token_origine');
+  if (origine) openSession(origine);
+  window.location.href = '/';
+};
+
+/** À la connexion : garde le jeton d'origine de l'accès ville pour pouvoir changer de ville plus tard. */
+export const openLoginSession = (token) => {
+  const p = decode(token) || {};
+  if (p.s === 'ville') localStorage.setItem('gate_token_origine', token);
+  else localStorage.removeItem('gate_token_origine');
+  openSession(token);
 };
 
 const readUser = () => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } };
@@ -38,7 +94,7 @@ const readUser = () => { try { return JSON.parse(localStorage.getItem('user') ||
 /** Un vrai compte (super admin, pasteur, berger d'église…) est-il connecté par-dessus la session commune ? */
 export const currentAccount = () => {
   const u = readUser();
-  return u && u.id !== SESSION_USER_ID ? u : null;
+  return u && !u.is_session_globale && u.id !== SESSION_USER_ID ? u : null;
 };
 
 export const loginAccount = (token, user) => {
@@ -55,7 +111,7 @@ export const leaveAccount = (redirect = '/') => {
 };
 
 export const closeSession = () => {
-  ['token', 'user', GATE_KEY, 'original_user', 'selected_department', 'selected_role'].forEach((k) => localStorage.removeItem(k));
+  ['token', 'user', GATE_KEY, 'gate_token_origine', 'selected_city_filter', 'original_user', 'selected_department', 'selected_role'].forEach((k) => localStorage.removeItem(k));
 };
 
 /** Vérifie la signature du jeton côté serveur (une fois par chargement). */

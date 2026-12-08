@@ -1,10 +1,18 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { getUser } from '../utils/api';
+import { gateInfo } from '../lib/session';
+
+/** Accès ville : la ville est fixée par la connexion. */
+const villeImposee = () => {
+  const g = gateInfo();
+  return g?.acces === 'ville' && g.ville ? g.ville : null;
+};
 
 const SelectedCityContext = createContext();
 
 export const SelectedCityProvider = ({ children }) => {
-  const [selectedCity, setSelectedCity] = useState(() => {
+  const [selectedCity, setSelectedCityState] = useState(() => {
+    if (villeImposee()) return villeImposee();
     // Initialize from localStorage or user's city
     const saved = localStorage.getItem('selected_city_filter');
     if (saved) return saved;
@@ -12,6 +20,8 @@ export const SelectedCityProvider = ({ children }) => {
     const user = getUser();
     return user?.city || 'all';
   });
+
+  const setSelectedCity = (v) => setSelectedCityState(villeImposee() || v);
 
   // Update localStorage when selectedCity changes
   useEffect(() => {
@@ -23,7 +33,7 @@ export const SelectedCityProvider = ({ children }) => {
     const handleStorageChange = () => {
       const user = getUser();
       if (!user) {
-        setSelectedCity('all');
+        setSelectedCityState('all');
       }
     };
     

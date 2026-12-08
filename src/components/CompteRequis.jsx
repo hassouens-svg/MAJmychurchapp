@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Loader2, LockKeyhole, LogOut } from 'lucide-react';
-import { currentAccount, leaveAccount, loginAccount } from '../lib/session';
+import { currentAccount, gateInfo, leaveAccount, loginAccount } from '../lib/session';
 
 export const ROLES = {
   SUPER_ADMIN: ['super_admin'],
@@ -14,12 +14,24 @@ const LIBELLES = {
 };
 
 /**
- * Espace protégé : la session commune (page de connexion de l'application) ne suffit pas,
- * il faut se connecter avec un compte dont le rôle est autorisé.
+ * Droits des accès de la porte d'entrée (même règle que le serveur, utils/auth.py) :
+ * - accès complet : tout sauf l'administration (réservée au compte superadmin) ;
+ * - accès ville : les espaces des Bergers d'Église, limités à sa ville.
+ */
+export function accesSessionAutorise(roles) {
+  const g = gateInfo();
+  if (!g) return false;
+  if (g.acces === 'ville') return roles.includes('responsable_eglise');
+  return roles.some((r) => r !== 'super_admin');
+}
+
+/**
+ * Espace protégé : ouvert directement aux accès autorisés de la porte d'entrée ;
+ * sinon il faut se connecter avec un compte dont le rôle est autorisé (administration : superadmin).
  */
 export default function CompteRequis({ roles = ROLES.SUPER_ADMIN, titre = 'Espace protégé', children }) {
   const compte = currentAccount();
-  if (compte && roles.includes(compte.role)) return children;
+  if (compte ? roles.includes(compte.role) : accesSessionAutorise(roles)) return children;
   return <ConnexionCompte roles={roles} titre={titre} compte={compte} />;
 }
 

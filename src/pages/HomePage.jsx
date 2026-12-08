@@ -2,15 +2,17 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  BookOpen, Heart, LogOut, Shield, Star, TrendingUp, UserCheck, UserPlus, Users, UploadCloud, UserCog,
+  BookOpen, Heart, LogOut, MapPin, ScrollText, Shield, Star, TrendingUp, UserCheck, UserPlus, Users, UploadCloud, UserCog,
 } from 'lucide-react';
 import { logout } from '../utils/api';
-import { currentAccount, leaveAccount } from '../lib/session';
+import { changeCity, currentAccount, gateInfo, leaveAccount } from '../lib/session';
 import BandeauDefilant from '../components/BandeauDefilant';
 
 const HomePage = () => {
   const navigate = useNavigate();
   const compte = currentAccount();
+  const acces = gateInfo();
+  const villeAcces = acces?.acces === 'ville' ? acces.ville : null;
   // Modifier le bandeau demande un vrai compte super admin, pas seulement l'accès commun
   const isSuperAdmin = compte?.role === 'super_admin';
 
@@ -81,13 +83,25 @@ const HomePage = () => {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {villeAcces && !compte && (
+            <button type="button" onClick={changeCity} title="Changer de ville" data-testid="changer-ville"
+              className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
+              <MapPin className="h-4 w-4" /><span>{villeAcces}</span><span className="hidden text-white/60 sm:inline">· changer</span>
+            </button>
+          )}
           {compte && (
             <>
               {isSuperAdmin && (
-                <button type="button" onClick={() => navigate('/import-donnees')} title="Envoyer un fichier de données"
-                  className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
-                  <UploadCloud className="h-4 w-4" /><span className="hidden md:inline">Import</span>
-                </button>
+                <>
+                  <button type="button" onClick={() => navigate('/journaux')} title="Journal des connexions et modifications"
+                    className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
+                    <ScrollText className="h-4 w-4" /><span className="hidden md:inline">Journaux</span>
+                  </button>
+                  <button type="button" onClick={() => navigate('/import-donnees')} title="Envoyer un fichier de données"
+                    className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
+                    <UploadCloud className="h-4 w-4" /><span className="hidden md:inline">Import</span>
+                  </button>
+                </>
               )}
               <button type="button" onClick={() => leaveAccount('/')} title="Quitter ce compte (l'application reste ouverte)"
                 className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
@@ -145,7 +159,10 @@ const HomePage = () => {
             Application web de gestion d'église développée par <span className="text-white/90">Impact Centre Chrétien Dijon</span>,
             sous la supervision du <span className="text-white/90">Pasteur Narcisse HAMY</span>.
           </p>
-          <p className="text-xs text-white/45">© {new Date().getFullYear()} ICC BFC-Italie</p>
+          <p className="text-xs text-white/45">
+            © {new Date().getFullYear()} ICC BFC-Italie
+            {!compte && <> · <button type="button" onClick={() => navigate('/espace-superadmin')} className="underline-offset-2 hover:text-white/80 hover:underline">Espace superadmin</button></>}
+          </p>
         </div>
       </footer>
     </div>

@@ -5,11 +5,15 @@ import CompteRequis, { ROLES } from './components/CompteRequis';
 import RoleHome from './components/RoleHome';
 import AccessGate from './components/AccessGate';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+
+/** Une fois connecté au compte superadmin, retour à l'accueil (boutons d'administration en haut). */
+const EspaceSuperadmin = () => <Navigate to="/" replace />;
 import { CitiesProvider } from './contexts/CitiesContext';
 import { SelectedCityProvider } from './contexts/SelectedCityContext';
 import { AuthProvider } from './contexts/AuthContext';
 const HomePage = lazy(() => import('./pages/HomePage'));
 const ImportFichiersPage = lazy(() => import('./pages/ImportFichiersPage'));
+const JournauxPage = lazy(() => import('./pages/JournauxPage'));
 const FIAffectationsPage = lazy(() => import('./pages/FIAffectationsPage'));
 const PromotionsPage = lazy(() => import('./pages/PromotionsPage'));
 const PromotionDetailPage = lazy(() => import('./pages/PromotionDetailPage'));
@@ -171,6 +175,8 @@ function App() {
           
           {/* Database Explorer - Super Admin Only */}
           <Route path="/admin/database" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Base de données"><DatabaseExplorerPage /></CompteRequis>} />
+          <Route path="/journaux" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Journaux"><JournauxPage /></CompteRequis>} />
+          <Route path="/espace-superadmin" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Espace superadmin"><EspaceSuperadmin /></CompteRequis>} />
           <Route path="/import-donnees" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Import de fichiers"><ImportFichiersPage /></CompteRequis>} />
           <Route path="/familles-impact/affectations" element={<FIAffectationsPage />} />
           <Route path="/tableau-de-bord" element={<CompteRequis roles={ROLES.BERGERS} titre="Tableau de bord"><TableauDeBordPage /></CompteRequis>} />

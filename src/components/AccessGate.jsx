@@ -1,8 +1,9 @@
 import React, { lazy, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { closeSession, isGateOpen, verifySession } from '../lib/session';
+import { closeSession, isGateOpen, needsCityChoice, verifySession } from '../lib/session';
 
 const GatePage = lazy(() => import('../pages/GatePage'));
+const ChoixVillePage = lazy(() => import('../pages/ChoixVillePage'));
 
 /** Formulaires publics (QR codes) qui restent accessibles sans connexion. */
 const PUBLIC_PATHS = ['/register', '/recensement-stars', '/recensement-stars/merci'];
@@ -16,6 +17,8 @@ export default function AccessGate({ children }) {
     verifySession().then((ok) => { if (!ok) { closeSession(); setOpen(false); } });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (open || PUBLIC_PATHS.includes(pathname)) return children;
+  if (PUBLIC_PATHS.includes(pathname)) return children;
+  if (open && needsCityChoice()) return <ChoixVillePage />;
+  if (open) return children;
   return <GatePage onOpen={() => setOpen(true)} />;
 }

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, Loader2, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
-import { openSession } from '../lib/session';
+import { openLoginSession } from '../lib/session';
 
 /** Écran d'accès : sobre, une seule connexion pour toute l'application. */
 export default function GatePage({ onOpen }) {
@@ -35,8 +35,10 @@ export default function GatePage({ onOpen }) {
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) { setError(data.detail || 'Connexion impossible.'); loadCaptcha(); return; }
-      openSession(data.token);
+      openLoginSession(data.token);
       onOpen?.();
+      // Rechargement complet : villes, filtres et menus repartent de l'accès choisi
+      window.location.reload();
     } catch { setError('Connexion impossible. Vérifiez votre réseau.'); } finally { setLoading(false); }
   };
 

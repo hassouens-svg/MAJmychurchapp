@@ -2,8 +2,13 @@
  * Porte d'entrée de l'application (identifiant unique + captcha), vérifiée côté serveur.
  * Utilisée par la fonction Vercel api/gate/[action].js et par le serveur de développement Vite.
  *
+ * Deux identifiants, un même mot de passe :
+ *   - accès complet (GATE_EMAIL) : pasteur et direction, toutes les villes ;
+ *   - accès ville (GATE_CITY_EMAIL) : après connexion, choix d'une ville ; l'application n'affiche que cette ville.
+ *
  * Variables d'environnement (jamais dans le dépôt) :
- *   GATE_EMAIL, GATE_PASSWORD, GATE_SECRET (chaîne aléatoire longue)
+ *   GATE_EMAIL, GATE_CITY_EMAIL, GATE_PASSWORD, GATE_SECRET (chaîne aléatoire longue)
+ *   SUPABASE_URL + SUPABASE_SECRET_KEY (facultatif) : inscrit chaque connexion dans le journal.
  */
 import crypto from 'node:crypto';
 
@@ -58,6 +63,24 @@ export function readSession(headers = {}, env = process.env) {
   return p && p.k === 'session' ? p : null;
 }
 
+/** Inscrit un événement dans le journal (table « journal », via la fonction SQL mca_upsert). Sans effet hors production. */
+async function journaliser(env, entree) {
+  const url = env.SUPABASE_URL; const key = env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return;
+  const id = crypto.randomUUID();
+  const headers = { apikey: key, 'Content-Type': 'application/json' };
+  if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
+  try {
+    await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/mca_upsert`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ tbl: 'journal', rows: [[id, { id, le: new Date().toISOString(), ...entree }]] }),
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch { /* le journal ne doit jamais bloquer la connexion */ }
+}
+
+const VILLE_MAX = 80;
+
 /** @returns {{status:number, body:object}} */
 export async function handleGate(action, { method, headers = {}, body = {} }, env = process.env) {
   const secret = env.GATE_SECRET;
@@ -75,17 +98,34 @@ export async function handleGate(action, { method, headers = {}, body = {} }, en
     const c = verify(secret, captchaToken);
     const captchaOk = c && c.k === 'captcha' && safeEqual(c.h, hmac(secret, `${c.n}:${String(captcha).trim().toUpperCase()}`));
     if (!captchaOk) return { status: 400, body: { detail: 'Le code de vérification est incorrect ou a expiré.', field: 'captcha' } };
-    const ok = safeEqual(String(email).trim().toLowerCase(), env.GATE_EMAIL.trim().toLowerCase()) & safeEqual(password, env.GATE_PASSWORD);
-    if (!ok) {
+    const saisi = String(email).trim().toLowerCase();
+    const motOk = safeEqual(password, env.GATE_PASSWORD);
+    const complet = safeEqual(saisi, env.GATE_EMAIL.trim().toLowerCase());
+    const ville = !!env.GATE_CITY_EMAIL && safeEqual(saisi, env.GATE_CITY_EMAIL.trim().toLowerCase());
+    if (!motOk || (!complet && !ville)) {
       await new Promise((r) => setTimeout(r, 800));
+      await journaliser(env, { type: 'connexion_refusee', acces: null, detail: 'Identifiant ou mot de passe incorrect' });
       return { status: 401, body: { detail: 'Identifiant ou mot de passe incorrect.' } };
     }
-    return { status: 200, body: { token: sign(secret, { k: 'session', exp: Date.now() + SESSION_TTL }), expires_in_days: 30 } };
+    const s = complet ? 'complet' : 'ville';
+    await journaliser(env, { type: 'connexion', acces: s });
+    return { status: 200, body: { token: sign(secret, { k: 'session', s, exp: Date.now() + SESSION_TTL }), acces: s, expires_in_days: 30 } };
+  }
+
+  // Accès ville : la ville choisie est inscrite (signée) dans le jeton de session
+  if (action === 'ville' && method === 'POST') {
+    const p = readSession(headers, env);
+    if (!p) return { status: 401, body: { detail: 'Session expirée, reconnectez-vous.' } };
+    if (p.s !== 'ville') return { status: 400, body: { detail: "Le choix de ville est réservé à l'accès ville." } };
+    const v = String(body?.ville || '').trim();
+    if (!v || v.length > VILLE_MAX) return { status: 400, body: { detail: 'Choisissez une ville.' } };
+    await journaliser(env, { type: 'choix_ville', acces: 'ville', ville: v });
+    return { status: 200, body: { token: sign(secret, { k: 'session', s: 'ville', v, exp: p.exp }) } };
   }
 
   if (action === 'verify' && method === 'GET') {
     const p = readSession(headers, env);
-    return p ? { status: 200, body: { ok: true, exp: p.exp } } : { status: 401, body: { ok: false } };
+    return p ? { status: 200, body: { ok: true, exp: p.exp, acces: p.s || 'complet', ville: p.v || null } } : { status: 401, body: { ok: false } };
   }
 
   return { status: 404, body: { detail: 'Introuvable' } };

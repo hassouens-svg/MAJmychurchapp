@@ -25,8 +25,12 @@ async def login(user_login: UserLogin):
     candidats = await db.users.find({"username": user_login.username}, {"_id": 0}).to_list(None)
     user = next((u for u in candidats if u.get("password") and verify_password(user_login.password, u["password"])), None)
 
+    from routers.journal import ecrire
     if not user:
+        await ecrire({"type": "connexion_compte_refusee", "acces": "compte", "identifiant": user_login.username[:60]})
         raise HTTPException(status_code=401, detail="Nom d'utilisateur ou mot de passe incorrect")
+    await ecrire({"type": "connexion_compte", "acces": "compte", "compte_id": user["id"], "role": user.get("role"),
+                  "ville": user.get("city")})
     
     # Check if user is blocked
     if user.get("is_blocked", False):

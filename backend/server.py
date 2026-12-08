@@ -77,9 +77,12 @@ app.add_middleware(DynamicCORSMiddleware)
 @app.middleware("http")
 async def docstore_request_cache(request: Request, call_next):
     from utils.docstore import start_request_cache, end_request_cache
+    from routers.journal import journaliser_requete
     token = start_request_cache()
     try:
-        return await call_next(request)
+        response = await call_next(request)
+        await journaliser_requete(request, response.status_code)
+        return response
     finally:
         end_request_cache(token)
 
@@ -148,6 +151,8 @@ from routers.rapport import router as rapport_router
 api_router.include_router(rapport_router)
 from routers.imports import router as imports_router
 api_router.include_router(imports_router)
+from routers.journal import router as journal_router
+api_router.include_router(journal_router)
 
 app.include_router(api_router)
 

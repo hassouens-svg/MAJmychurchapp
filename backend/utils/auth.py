@@ -46,13 +46,27 @@ def is_superviseur(user: dict) -> bool:
 
 
 # Session ouverte par la page de connexion unique (api/_gate.js) : jeton signé HMAC-SHA256 avec GATE_SECRET.
+# Accès complet (pasteur, direction) : voit toutes les villes. L'administration reste réservée au compte superadmin.
 GATE_SESSION_USER = {
     "id": "session-globale",
     "username": "ICC BFC-Italie",
     "role": "super_admin",
     "city": "Dijon",
     "is_session_globale": True,
+    "acces": "complet",
 }
+
+
+def gate_session_user(payload: dict) -> dict:
+    """Utilisateur correspondant à un jeton de la porte d'entrée : accès complet, ou accès limité à une ville."""
+    if payload.get("s") == "ville":
+        ville = payload.get("v")
+        if not ville:
+            raise HTTPException(status_code=401, detail="Choisissez votre ville pour continuer.")
+        # Même logique que le rôle « Berger d'Église » : les modules n'affichent que cette ville
+        return {"id": f"session-ville-{ville}", "username": f"ICC {ville}", "role": "responsable_eglise",
+                "city": ville, "is_session_globale": True, "acces": "ville"}
+    return dict(GATE_SESSION_USER)
 
 
 def verify_gate_token(token: str):
@@ -78,12 +92,30 @@ def verify_gate_token(token: str):
     return payload
 
 
+def session_autorisee(user: dict, roles) -> bool:
+    """
+    Droits des accès de la porte d'entrée sur les espaces protégés :
+    - accès complet : tout sauf l'administration (espaces réservés au seul compte super administrateur) ;
+    - accès ville : les espaces ouverts aux Bergers d'Église, limités à sa ville.
+    """
+    if not roles:
+        return False  # administration : compte superadmin uniquement
+    if user.get("acces") == "ville":
+        return "responsable_eglise" in roles
+    return any(r != "super_admin" for r in roles)
+
+
 def require_account(*roles):
-    """Espace protégé : un vrai compte (pas la session commune de la page de connexion), avec l'un des rôles donnés."""
+    """
+    Espace protégé. Sans rôle : administration, réservée au compte superadmin (ou aux comptes créés par lui).
+    Avec rôles : un compte ayant l'un de ces rôles, ou un accès de la porte d'entrée autorisé (voir session_autorisee).
+    """
     async def dependency(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
         user = await get_current_user(credentials)
         if user.get("is_session_globale"):
-            raise HTTPException(status_code=401, detail="Connectez-vous avec votre compte pour accéder à cet espace.")
+            if not session_autorisee(user, roles):
+                raise HTTPException(status_code=401, detail="Connectez-vous avec le compte superadmin pour accéder à cet espace.")
+            return user
         if roles and user.get("role") not in roles:
             raise HTTPException(status_code=403, detail="Accès réservé.")
         return user
@@ -92,8 +124,9 @@ def require_account(*roles):
 
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
     from utils.database import db
-    if verify_gate_token(credentials.credentials):
-        return dict(GATE_SESSION_USER)
+    gate = verify_gate_token(credentials.credentials)
+    if gate:
+        return gate_session_user(gate)
     try:
         token = credentials.credentials
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
