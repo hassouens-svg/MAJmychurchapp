@@ -21,11 +21,11 @@ router = APIRouter()
 
 @router.post("/auth/login")
 async def login(user_login: UserLogin):
-    # Chercher l'utilisateur uniquement par username
-    query = {"username": user_login.username}
-    user = await db.users.find_one(query, {"_id": 0})
-    
-    if not user or not verify_password(user_login.password, user["password"]):
+    # Plusieurs comptes peuvent porter le même identifiant (ancienne base) : on garde celui dont le mot de passe correspond
+    candidats = await db.users.find({"username": user_login.username}, {"_id": 0}).to_list(None)
+    user = next((u for u in candidats if u.get("password") and verify_password(user_login.password, u["password"])), None)
+
+    if not user:
         raise HTTPException(status_code=401, detail="Nom d'utilisateur ou mot de passe incorrect")
     
     # Check if user is blocked

@@ -57,6 +57,14 @@ def _promo_month(p: dict) -> Optional[str]:
     return None
 
 
+_COLLECTIONS_TABLEAU = (
+    "cities", "users", "visitors", "kpi_discipolat", "culte_stats", "familles_disciple", "deleted_bergeries_disciples",
+    "bergeries_disciples", "membres_disciples", "kpi_membres_bergerie", "bergeries", "presences_culte",
+    "objectifs_presence", "secteurs", "familles_impact", "fi_membres", "membres_fi", "fi_pilotes", "fi_presences",
+    "presences_fi", "evangelisation_v2", "mpi_stats_prieres", "stars",
+)
+
+
 @router.get("/dashboard/data")
 async def dashboard_data(ville: Optional[str] = None,
                          user: dict = Depends(require_account("super_admin", "pasteur", "responsable_eglise"))):
@@ -67,6 +75,10 @@ async def dashboard_data(ville: Optional[str] = None,
 
     def vq(field="ville"):
         return {field: ville} if ville else {}
+
+    # Toutes les lectures du tableau de bord partent en même temps au lieu de l'une après l'autre
+    if hasattr(db, "precharger"):
+        await db.precharger(*_COLLECTIONS_TABLEAU)
 
     villes = sorted({c.get("name") for c in await db.cities.find({}, {"_id": 0, "name": 1}).to_list(200) if c.get("name")})
 

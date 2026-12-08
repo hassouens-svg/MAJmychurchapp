@@ -6,6 +6,7 @@ from typing import List, Optional, Dict, Any, Union
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from utils.database import db
+from utils.stockage import photos_vers_stockage
 from utils.auth import get_current_user, is_super_admin, is_superviseur, hash_password, verify_password, create_access_token, security
 import uuid
 from uuid import uuid4
@@ -147,7 +148,8 @@ async def recensement_fi(data: FIRecensementData):
         except Exception as e:
             logger.warning(f"Géocodage échoué: {str(e)}")
         
-        # Créer la FI
+        # Créer la FI (les photos vont dans le stockage, seule leur adresse est gardée)
+        photos = await photos_vers_stockage(data.photos or [], f"fi/{fi_id}")
         fi_doc = {
             "id": fi_id,
             "nom": data.nom,
@@ -155,7 +157,7 @@ async def recensement_fi(data: FIRecensementData):
             "adresse": data.adresse,
             "horaires": data.horaires or "Jeudi 19h-21h",
             "tranche_age": data.tranche_age,
-            "photos": data.photos or [],
+            "photos": photos,
             "latitude": latitude,
             "longitude": longitude,
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -279,7 +281,10 @@ async def modifier_fi(fi_id: str, data: FIUpdate):
         
         if not update_data:
             return {"success": True, "message": "Aucune modification"}
-        
+
+        if "photos" in update_data:
+            update_data["photos"] = await photos_vers_stockage(update_data["photos"], f"fi/{fi_id}")
+
         # Si pilotes fournis, mettre à jour séparément
         if "pilotes" in update_data:
             # Supprimer anciens pilotes

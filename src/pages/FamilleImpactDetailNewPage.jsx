@@ -11,6 +11,7 @@ import {
   ChevronLeft, ChevronRight, ExternalLink
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { compresserImage } from '../lib/images';
 
 const FamilleImpactDetailNewPage = () => {
   const navigate = useNavigate();
@@ -297,13 +298,12 @@ const FamilleImpactDetailNewPage = () => {
     const newPhotos = [];
     
     for (const file of files) {
-      // Convertir en base64 pour stockage simple
-      const reader = new FileReader();
-      const base64 = await new Promise((resolve) => {
-        reader.onload = () => resolve(reader.result);
-        reader.readAsDataURL(file);
-      });
-      newPhotos.push(base64);
+      // Photo réduite avant envoi (le serveur la dépose ensuite dans le stockage)
+      try {
+        newPhotos.push(await compresserImage(file));
+      } catch {
+        toast.error(`${file.name} : image illisible`);
+      }
     }
     
     // Mettre à jour les photos de la FI

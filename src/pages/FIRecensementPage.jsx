@@ -7,6 +7,7 @@ import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Home, MapPin, Plus, Trash2, Users, Check, Clock, Camera, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { compresserImage } from '../lib/images';
 
 const FIRecensementPage = () => {
   const navigate = useNavigate();
@@ -96,13 +97,12 @@ const FIRecensementPage = () => {
     const newPhotos = [];
     
     for (const file of files) {
-      // Convertir en base64 pour stockage simple
-      const reader = new FileReader();
-      const base64 = await new Promise((resolve) => {
-        reader.onload = () => resolve(reader.result);
-        reader.readAsDataURL(file);
-      });
-      newPhotos.push(base64);
+      // Photo réduite avant envoi (le serveur la dépose ensuite dans le stockage)
+      try {
+        newPhotos.push(await compresserImage(file));
+      } catch {
+        toast.error(`${file.name} : image illisible`);
+      }
     }
     
     setFormData({

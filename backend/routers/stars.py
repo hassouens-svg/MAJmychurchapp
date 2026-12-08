@@ -400,12 +400,10 @@ async def get_anniversaires():
     """Récupérer les anniversaires à venir (accessible publiquement)"""
     
     today = datetime.now(timezone.utc).date()
-    print(f"🎂 Date du jour: {today}")
     
     # Anniversaires dans les 30 prochains jours
     anniversaires = []
     all_stars = await db.stars.find({}, {"_id": 0}).to_list(1000)
-    print(f"📋 Nombre de stars en base: {len(all_stars)}")
     
     for star in all_stars:
         jour = star.get("jour_naissance")
@@ -430,10 +428,8 @@ async def get_anniversaires():
         # Calculer les jours jusqu'à l'anniversaire
         days_until = (anniv_date - today).days
         
-        print(f"  {star.get('prenom')} {star.get('nom')}: {jour}/{mois} - jours restants: {days_until}")
         
         if 0 <= days_until <= 30:  # 30 jours maximum
-            print(f"    ✅ Ajouté aux anniversaires!")
             anniversaires.append({
                 "prenom": star.get("prenom"),
                 "nom": star.get("nom"),

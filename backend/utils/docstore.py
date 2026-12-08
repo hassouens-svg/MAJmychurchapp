@@ -11,6 +11,7 @@ supabase/migrations/20261208000000_fonctions_application.sql.
 """
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import copy
 import json
@@ -353,6 +354,15 @@ class DocumentStore:
 
     def get_collection(self, name):
         return self[name]
+
+    async def precharger(self, *names):
+        """Charge plusieurs collections entières en parallèle dans le cache de la requête (pages qui en lisent beaucoup)."""
+        cache = _request_cache.get()
+        if cache is None:
+            return
+        todo = [n for n in dict.fromkeys(names) if n not in cache['full']]
+        rows = await asyncio.gather(*(self.backend.find(n, {}) for n in todo))
+        cache['full'].update(zip(todo, rows))
 
     async def list_collection_names(self, **kwargs):
         return list(await self.backend.tables())
