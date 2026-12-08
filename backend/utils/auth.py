@@ -78,6 +78,18 @@ def verify_gate_token(token: str):
     return payload
 
 
+def require_account(*roles):
+    """Espace protégé : un vrai compte (pas la session commune de la page de connexion), avec l'un des rôles donnés."""
+    async def dependency(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
+        user = await get_current_user(credentials)
+        if user.get("is_session_globale"):
+            raise HTTPException(status_code=401, detail="Connectez-vous avec votre compte pour accéder à cet espace.")
+        if roles and user.get("role") not in roles:
+            raise HTTPException(status_code=403, detail="Accès réservé.")
+        return user
+    return dependency
+
+
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
     from utils.database import db
     if verify_gate_token(credentials.credentials):

@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse, Response
 from utils.storage import get_object, put_object
 from utils.project_export import sources_available, build_code_zip, build_docs, read_readme_from_zip, SNAPSHOT_PATH
 from utils.database import db
-from utils.auth import get_current_user
+from utils.auth import get_current_user, require_account
 from utils.static_data import STATIC_BERGERIES_DISCIPLES
 
 logger = logging.getLogger(__name__)
@@ -140,7 +140,7 @@ def _require_super_admin(user: dict):
 
 
 @router.get("/admin/export/full")
-async def export_full_database(current_user: dict = Depends(get_current_user)):
+async def export_full_database(current_user: dict = Depends(require_account())):
     """Stream every document of every collection as one consolidated JSON file."""
     _require_super_admin(current_user)
     collections = sorted(c for c in await db.list_collection_names() if c not in EVENTS_COLLECTIONS)
@@ -192,7 +192,7 @@ async def fix_promo_months(ville: str = None, dry_run: bool = False) -> dict:
 
 
 @router.post("/admin/visitors/fix-promos")
-async def fix_promos_endpoint(ville: str = None, dry_run: bool = False, current_user: dict = Depends(get_current_user)):
+async def fix_promos_endpoint(ville: str = None, dry_run: bool = False, current_user: dict = Depends(require_account())):
     _require_super_admin(current_user)
     return await fix_promo_months(ville, dry_run)
 
@@ -228,7 +228,7 @@ async def _code_zip() -> bytes:
 
 
 @router.get("/admin/export/code")
-async def export_source_code(current_user: dict = Depends(get_current_user)):
+async def export_source_code(current_user: dict = Depends(require_account())):
     """Download the complete source code (frontend + backend) with documentation as a zip."""
     _require_super_admin(current_user)
     data = await _code_zip()
@@ -237,7 +237,7 @@ async def export_source_code(current_user: dict = Depends(get_current_user)):
 
 
 @router.get("/admin/export/documentation")
-async def export_documentation(current_user: dict = Depends(get_current_user)):
+async def export_documentation(current_user: dict = Depends(require_account())):
     """Download the full functional + technical README of the project."""
     _require_super_admin(current_user)
     if sources_available():

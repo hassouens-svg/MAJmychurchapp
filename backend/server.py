@@ -73,6 +73,16 @@ class DynamicCORSMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(DynamicCORSMiddleware)
 
+
+@app.middleware("http")
+async def docstore_request_cache(request: Request, call_next):
+    from utils.docstore import start_request_cache, end_request_cache
+    token = start_request_cache()
+    try:
+        return await call_next(request)
+    finally:
+        end_request_cache(token)
+
 # Configure logging
 logging.basicConfig(
     level=logging.ERROR,
@@ -136,6 +146,8 @@ api_router.include_router(mpi_router)
 
 from routers.rapport import router as rapport_router
 api_router.include_router(rapport_router)
+from routers.imports import router as imports_router
+api_router.include_router(imports_router)
 
 app.include_router(api_router)
 

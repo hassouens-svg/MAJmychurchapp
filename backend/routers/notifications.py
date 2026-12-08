@@ -6,7 +6,7 @@ from typing import List, Optional, Dict, Any, Union
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from utils.database import db
-from utils.auth import get_current_user, is_super_admin, is_superviseur, hash_password, verify_password, create_access_token, security
+from utils.auth import get_current_user, is_super_admin, is_superviseur, hash_password, verify_password, create_access_token, security, require_account
 import uuid
 from uuid import uuid4
 import urllib.parse
@@ -214,7 +214,7 @@ async def register_fcm_token(token_data: dict, current_user: dict = Depends(get_
 
 
 @router.post("/notifications/create")
-async def create_notification(notif: NotificationCreate, current_user: dict = Depends(get_current_user)):
+async def create_notification(notif: NotificationCreate, current_user: dict = Depends(require_account())):
     """Créer une notification (superadmin seulement)"""
     if current_user["role"] != "super_admin":
         raise HTTPException(status_code=403, detail="Permission denied")
@@ -238,7 +238,7 @@ async def create_notification(notif: NotificationCreate, current_user: dict = De
 
 
 @router.post("/notifications/{notification_id}/send")
-async def send_notification(notification_id: str, current_user: dict = Depends(get_current_user)):
+async def send_notification(notification_id: str, current_user: dict = Depends(require_account())):
     """Envoyer une notification maintenant"""
     if current_user["role"] != "super_admin":
         raise HTTPException(status_code=403, detail="Permission denied")
@@ -370,7 +370,7 @@ async def get_my_notifications(current_user: dict = Depends(get_current_user)):
 
 
 @router.delete("/notifications/{notification_id}")
-async def delete_notification(notification_id: str, current_user: dict = Depends(get_current_user)):
+async def delete_notification(notification_id: str, current_user: dict = Depends(require_account())):
     """Supprimer une notification"""
     if current_user["role"] != "super_admin":
         raise HTTPException(status_code=403, detail="Permission denied")

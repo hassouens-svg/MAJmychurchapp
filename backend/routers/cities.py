@@ -6,7 +6,7 @@ from typing import List, Optional, Dict, Any, Union
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from utils.database import db
-from utils.auth import get_current_user, is_super_admin, is_superviseur, hash_password, verify_password, create_access_token, security
+from utils.auth import get_current_user, is_super_admin, is_superviseur, hash_password, verify_password, create_access_token, security, require_account
 import uuid
 from uuid import uuid4
 import urllib.parse
@@ -20,7 +20,7 @@ router = APIRouter()
 # ==================== CITY ROUTES ====================
 
 @router.post("/cities")
-async def create_city(city_data: CityCreate, current_user: dict = Depends(get_current_user)):
+async def create_city(city_data: CityCreate, current_user: dict = Depends(require_account())):
     
     # Check if city already exists
     existing = await db.cities.find_one({"name": city_data.name})
@@ -44,7 +44,7 @@ async def get_cities_public():
     return [city for city in cities if city.get("name")]
 
 @router.post("/cities/initialize")
-async def initialize_cities(current_user: dict = Depends(get_current_user)):
+async def initialize_cities(current_user: dict = Depends(require_account())):
     """Initialize all cities with their countries - Creates cities if they don't exist"""
     
     from uuid import uuid4
@@ -100,7 +100,7 @@ async def initialize_cities(current_user: dict = Depends(get_current_user)):
     }
 
 @router.put("/cities/{city_id}")
-async def update_city(city_id: str, city_data: CityCreate, current_user: dict = Depends(get_current_user)):
+async def update_city(city_id: str, city_data: CityCreate, current_user: dict = Depends(require_account())):
     """Update city name (Admin only)"""
     
     # Check if new name already exists (excluding current city)
@@ -142,7 +142,7 @@ async def update_city(city_id: str, city_data: CityCreate, current_user: dict = 
     return {"message": "City updated successfully"}
 
 @router.delete("/cities/{city_id}")
-async def delete_city(city_id: str, current_user: dict = Depends(get_current_user)):
+async def delete_city(city_id: str, current_user: dict = Depends(require_account())):
     """Delete a city (Admin only)"""
     
     city = await db.cities.find_one({"id": city_id})

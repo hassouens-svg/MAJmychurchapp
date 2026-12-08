@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { leaveAccount } from '../lib/session';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -63,9 +64,9 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    // La session commune n'est pas encore reconnue par l'API : on ne déconnecte pas sur un 401
-    if (error.response?.status === 401 && getUser()?.id !== 'session-globale') {
-      logout();
+    // Compte expiré : on revient à la session commune (pas de déconnexion complète)
+    if (error.response?.status === 401 && getUser() && getUser().id !== 'session-globale') {
+      leaveAccount(window.location.pathname);
     }
     return Promise.reject(error);
   }

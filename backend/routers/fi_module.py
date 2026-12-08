@@ -672,3 +672,189 @@ async def supprimer_membre_fi(membre_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+
+
+# ==================== AFFECTATION DES NOUVEAUX ARRIVANTS AUX FI ====================
+# Les nouveaux arrivants qui ont donné leur adresse sont localisés (une seule fois, résultat mémorisé),
+# puis on propose les FI les plus proches et les pilotes à contacter.
+
+import asyncio
+import math
+
+
+def _distance_km(lat1, lon1, lat2, lon2):
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+async def _geocoder(adresse: str, ville: Optional[str] = None):
+    """Coordonnées d'une adresse (France / Italie) : Photon puis Nominatim (OpenStreetMap)."""
+    import httpx
+    q = adresse.strip()
+    if ville and ville.lower() not in q.lower():
+        q = f"{q}, {ville}"
+    headers = {"User-Agent": "MyChurchApp/2.0 (gestion d'eglise)"}
+    async with httpx.AsyncClient(timeout=15, headers=headers) as client:
+        try:
+            r = await client.get("https://photon.komoot.io/api/", params={"q": q, "limit": 1})
+            feats = r.json().get("features") or []
+            if feats:
+                lon, lat = feats[0]["geometry"]["coordinates"][:2]
+                return float(lat), float(lon)
+        except Exception as e:
+            logger.warning(f"Photon: {e}")
+        try:
+            r = await client.get("https://nominatim.openstreetmap.org/search",
+                                 params={"q": q, "format": "json", "limit": 1, "countrycodes": "fr,it"})
+            data = r.json()
+            if data:
+                return float(data[0]["lat"]), float(data[0]["lon"])
+        except Exception as e:
+            logger.warning(f"Nominatim: {e}")
+    return None
+
+
+def _a_localiser(doc, champ_adresse):
+    adresse = (doc.get(champ_adresse) or "").strip()
+    geo = doc.get("geo") or {}
+    return bool(adresse) and geo.get("adresse") != adresse
+
+
+@router.get("/fi-module/propositions")
+async def propositions_affectation(ville: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    """Nouveaux arrivants avec adresse, non encore affectés, et les FI les plus proches de chez eux."""
+    vq = {"city": ville} if ville else {}
+    visitors = await db.visitors.find({**vq, "address": {"$nin": [None, ""]}, "deleted": {"$ne": True}},
+                                      {"_id": 0}).to_list(None)
+    fq = {"ville": ville} if ville else {}
+    fis = await db.familles_impact.find(fq, {"_id": 0}).to_list(None)
+    pilotes = await db.fi_pilotes.find({}, {"_id": 0}).to_list(None)
+    pil_par_fi = {}
+    for p in pilotes:
+        pil_par_fi.setdefault(p.get("fi_id"), []).append(
+            {"nom": p.get("nom", ""), "prenom": p.get("prenom", ""), "telephone": p.get("telephone", "")})
+
+    def coords(doc, lat="latitude", lng="longitude"):
+        g = doc.get("geo") or {}
+        la, lo = g.get("lat", doc.get(lat)), g.get("lng", doc.get(lng))
+        return (float(la), float(lo)) if la is not None and lo is not None else None
+
+    fi_list = []
+    for fi in fis:
+        c = coords(fi)
+        fi_list.append({"id": fi.get("id"), "nom": fi.get("nom"), "ville": fi.get("ville"), "adresse": fi.get("adresse"),
+                        "horaires": fi.get("horaires") or " ".join(x for x in (fi.get("jour"), fi.get("heure")) if x) or None, "lat": c[0] if c else None, "lng": c[1] if c else None,
+                        "pilotes": pil_par_fi.get(fi.get("id"), [])})
+    fi_geo = [f for f in fi_list if f["lat"] is not None]
+
+    personnes, a_localiser = [], 0
+    for v in visitors:
+        aff = v.get("fi_affectation")
+        geo = v.get("geo") or {}
+        c = coords(v) if geo.get("adresse") == (v.get("address") or "").strip() else None
+        if _a_localiser(v, "address"):
+            a_localiser += 1
+        suggestions = []
+        if c:
+            ranked = sorted(fi_geo, key=lambda f: _distance_km(c[0], c[1], f["lat"], f["lng"]))[:3]
+            suggestions = [{"fi_id": f["id"], "nom": f["nom"], "distance_km": round(_distance_km(c[0], c[1], f["lat"], f["lng"]), 1)}
+                           for f in ranked]
+        personnes.append({
+            "id": v.get("id"), "prenom": v.get("firstname", ""), "nom": v.get("lastname", ""),
+            "telephone": v.get("phone"), "adresse": v.get("address"), "ville": v.get("city"),
+            "date_arrivee": v.get("visit_date"), "types": v.get("types", []),
+            "lat": c[0] if c else None, "lng": c[1] if c else None,
+            "introuvable": geo.get("statut") == "introuvable" and not c,
+            "affectation": aff, "suggestions": suggestions,
+        })
+    # À affecter d'abord, les arrivées les plus récentes en tête
+    personnes.sort(key=lambda p: p.get("date_arrivee") or "", reverse=True)
+    personnes.sort(key=lambda p: p["affectation"] is not None)
+    fis_a_localiser = sum(1 for fi in fis if _a_localiser(fi, "adresse") and fi.get("latitude") is None)
+    return {"personnes": personnes, "familles": fi_list,
+            "a_localiser": a_localiser + fis_a_localiser}
+
+
+class GeocodageLot(BaseModel):
+    ville: Optional[str] = None
+    max: int = 12
+
+
+@router.post("/fi-module/propositions/localiser")
+async def localiser_adresses(data: GeocodageLot, current_user: dict = Depends(get_current_user)):
+    """Localise un lot d'adresses (FI puis nouveaux arrivants) ; à rappeler jusqu'à restants = 0."""
+    traites = 0
+    max_n = max(1, min(data.max, 20))
+    fq = {"ville": data.ville} if data.ville else {}
+    for fi in await db.familles_impact.find(fq, {"_id": 0}).to_list(None):
+        if traites >= max_n:
+            break
+        if fi.get("latitude") is None and _a_localiser(fi, "adresse"):
+            res = await _geocoder(fi["adresse"], fi.get("ville"))
+            geo = {"adresse": fi["adresse"].strip(), "statut": "ok" if res else "introuvable"}
+            upd = {"geo": geo}
+            if res:
+                upd.update({"latitude": res[0], "longitude": res[1]})
+            await db.familles_impact.update_one({"id": fi["id"]}, {"$set": upd})
+            traites += 1
+            await asyncio.sleep(1)
+    vq = {"city": data.ville} if data.ville else {}
+    visitors = await db.visitors.find({**vq, "address": {"$nin": [None, ""]}, "deleted": {"$ne": True}}, {"_id": 0}).to_list(None)
+    restants = [v for v in visitors if _a_localiser(v, "address")]
+    for v in restants:
+        if traites >= max_n:
+            break
+        res = await _geocoder(v["address"], v.get("city"))
+        geo = {"adresse": v["address"].strip(), "statut": "ok" if res else "introuvable"}
+        if res:
+            geo.update({"lat": res[0], "lng": res[1]})
+        await db.visitors.update_one({"id": v["id"]}, {"$set": {"geo": geo}})
+        traites += 1
+        await asyncio.sleep(1)
+    reste = await propositions_affectation(data.ville, current_user)
+    return {"traites": traites, "restants": reste["a_localiser"]}
+
+
+class AffectationPersonne(BaseModel):
+    visitor_id: str
+    fi_id: Optional[str] = None
+
+
+@router.post("/fi-module/propositions/affecter")
+async def affecter_personne(data: AffectationPersonne, current_user: dict = Depends(get_current_user)):
+    """Ajoute le nouvel arrivant comme membre de la FI choisie et le marque comme affecté."""
+    if not data.fi_id:
+        raise HTTPException(status_code=400, detail="Choisissez une FI")
+    v = await db.visitors.find_one({"id": data.visitor_id}, {"_id": 0})
+    fi = await db.familles_impact.find_one({"id": data.fi_id}, {"_id": 0})
+    if not v or not fi:
+        raise HTTPException(status_code=404, detail="Personne ou FI introuvable")
+    now = datetime.now(timezone.utc).isoformat()
+    ancien = (v.get("fi_affectation") or {}).get("membre_id")
+    if ancien:
+        await db.fi_membres.delete_one({"id": ancien})
+    membre_id = str(uuid.uuid4())
+    await db.fi_membres.insert_one({
+        "id": membre_id, "fi_id": fi["id"], "nom": v.get("lastname", ""), "prenom": v.get("firstname", ""),
+        "telephone": v.get("phone", ""), "source": "nouveau_arrivant", "visitor_id": v["id"], "created_at": now,
+    })
+    affectation = {"fi_id": fi["id"], "fi_nom": fi.get("nom"), "membre_id": membre_id, "le": now,
+                   "par": current_user.get("username")}
+    await db.visitors.update_one({"id": v["id"]}, {"$set": {"fi_affectation": affectation}})
+    pilotes = await db.fi_pilotes.find({"fi_id": fi["id"]}, {"_id": 0}).to_list(None)
+    return {"affectation": affectation, "pilotes": pilotes}
+
+
+@router.post("/fi-module/propositions/retirer")
+async def retirer_affectation(data: AffectationPersonne, current_user: dict = Depends(get_current_user)):
+    v = await db.visitors.find_one({"id": data.visitor_id}, {"_id": 0})
+    if not v:
+        raise HTTPException(status_code=404, detail="Personne introuvable")
+    membre_id = (v.get("fi_affectation") or {}).get("membre_id")
+    if membre_id:
+        await db.fi_membres.delete_one({"id": membre_id})
+    await db.visitors.update_one({"id": v["id"]}, {"$unset": {"fi_affectation": ""}})
+    return {"ok": True}

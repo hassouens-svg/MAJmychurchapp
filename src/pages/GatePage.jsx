@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Eye, EyeOff, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, Loader2, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
 import { openSession } from '../lib/session';
 
 /** Écran d'accès : sobre, une seule connexion pour toute l'application. */
@@ -91,6 +91,10 @@ export default function GatePage({ onOpen }) {
             Se connecter
           </button>
         </form>
+
+        <a href="/register" className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-md border border-slate-200 bg-white text-[15px] font-medium text-slate-700 transition hover:bg-slate-50">
+          <UserPlus className="h-4 w-4" />Nouveau à l'église ? Inscrivez-vous
+        </a>
 
         <p className="mt-8 text-center text-xs leading-relaxed text-slate-400">
           Développée par <span className="font-medium text-slate-500">Impact Centre Chrétien Dijon</span>

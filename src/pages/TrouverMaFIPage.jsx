@@ -37,7 +37,7 @@ const TrouverMaFIPage = () => {
     try {
       // Ajouter countrycodes=fr pour améliorer la recherche en France
       const response = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&countrycodes=fr&limit=5`,
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&countrycodes=fr,it&limit=5`,
         {
           headers: {
             'User-Agent': 'ChurchApp/1.0'
@@ -314,7 +314,7 @@ const TrouverMaFIPage = () => {
                   >
                     <TileLayer
                       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                      url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                     />
                     
                     {/* User location marker */}

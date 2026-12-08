@@ -1,11 +1,30 @@
 /**
  * Réglages de l'application modifiables en ligne (pour l'instant : le bandeau défilant de l'accueil).
- * Lecture publique ; écriture réservée à une session ouverte par la porte d'accès.
+ * Lecture publique ; écriture réservée à un compte super admin connecté (jeton émis par le serveur Python).
  *
  * Stockage : Vercel Blob en production (variable BLOB_READ_WRITE_TOKEN, injectée en reliant un store Blob au projet),
  * fichier local en développement (voir vite.config.js).
  */
-import { readSession } from './_gate.js';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+/** Vérifie un jeton de compte (JWT HS256 signé avec SECRET_KEY par le serveur Python) et renvoie son contenu. */
+export function readAccount(headers, env = process.env) {
+  const secret = env.SECRET_KEY;
+  const auth = headers.authorization || headers.Authorization || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  const parts = token.split('.');
+  if (!secret || parts.length !== 3) return null;
+  try {
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
+    if (header.alg !== 'HS256') return null;
+    const attendu = createHmac('sha256', secret).update(`${parts[0]}.${parts[1]}`).digest();
+    const recu = Buffer.from(parts[2], 'base64url');
+    if (recu.length !== attendu.length || !timingSafeEqual(recu, attendu)) return null;
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+    if (payload.exp && payload.exp * 1000 < Date.now()) return null;
+    return payload;
+  } catch { return null; }
+}
 
 export const DEFAULT_BANDEAU = [
   '2026, Année du Discipolat',
@@ -56,7 +75,9 @@ export async function handleSettings(action, { method, headers = {}, body = {} }
   }
 
   if (method === 'PUT') {
-    if (!readSession(headers, env)) return { status: 401, body: { detail: 'Session expirée, reconnectez-vous.' } };
+    const compte = readAccount(headers, env);
+    if (!compte) return { status: 401, body: { detail: 'Connectez-vous avec le compte super admin.' } };
+    if (compte.role !== 'super_admin') return { status: 403, body: { detail: 'Réservé au super admin.' } };
     if (!store.configured) {
       return { status: 503, body: { detail: "Le stockage n'est pas encore configuré sur le serveur (store Vercel Blob à relier au projet)." } };
     }

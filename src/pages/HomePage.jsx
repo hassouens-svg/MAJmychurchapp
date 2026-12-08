@@ -2,14 +2,17 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  BookOpen, Heart, LogOut, Shield, Star, TrendingUp, UserCheck, Users,
+  BookOpen, Heart, LogOut, Shield, Star, TrendingUp, UserCheck, UserPlus, Users, UploadCloud, UserCog,
 } from 'lucide-react';
-import { getUser, logout } from '../utils/api';
+import { logout } from '../utils/api';
+import { currentAccount, leaveAccount } from '../lib/session';
 import BandeauDefilant from '../components/BandeauDefilant';
 
 const HomePage = () => {
   const navigate = useNavigate();
-  const isSuperAdmin = getUser()?.role === 'super_admin';
+  const compte = currentAccount();
+  // Modifier le bandeau demande un vrai compte super admin, pas seulement l'accès commun
+  const isSuperAdmin = compte?.role === 'super_admin';
 
   // Cacher le splash screen dès que la page est montée
   React.useEffect(() => {
@@ -77,10 +80,26 @@ const HomePage = () => {
             <p className="text-xs text-white/65">ICC BFC-Italie</p>
           </div>
         </div>
-        <button type="button" onClick={logout}
-          className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
-          <LogOut className="h-4 w-4" /><span className="hidden sm:inline">Se déconnecter</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {compte && (
+            <>
+              {isSuperAdmin && (
+                <button type="button" onClick={() => navigate('/import-donnees')} title="Envoyer un fichier de données"
+                  className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
+                  <UploadCloud className="h-4 w-4" /><span className="hidden md:inline">Import</span>
+                </button>
+              )}
+              <button type="button" onClick={() => leaveAccount('/')} title="Quitter ce compte (l'application reste ouverte)"
+                className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
+                <UserCog className="h-4 w-4" /><span className="hidden sm:inline">{compte.username} · quitter</span>
+              </button>
+            </>
+          )}
+          <button type="button" onClick={logout}
+            className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
+            <LogOut className="h-4 w-4" /><span className="hidden sm:inline">Se déconnecter</span>
+          </button>
+        </div>
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-14 sm:px-8">
@@ -108,6 +127,14 @@ const HomePage = () => {
               );
             })}
           </div>
+        </section>
+
+        <section className="mt-10 flex flex-col items-center gap-3 text-center animate-fade-in-up" style={{ animationDelay: '0.12s' }}>
+          <button type="button" onClick={() => navigate('/register')} data-testid="nouveau-arrivant"
+            className="inline-flex h-12 items-center gap-2 rounded-[12px] bg-white px-7 text-[16px] font-semibold text-[#2f3590] shadow-[0_10px_30px_-10px_rgba(10,10,50,0.55)] transition hover:-translate-y-0.5 hover:bg-[#f4f4f8] sm:h-14 sm:text-[18px]">
+            <UserPlus className="h-5 w-5" />Nouveau à l'église ?
+          </button>
+          <p className="text-sm text-white/70">Laissez-nous vos coordonnées, nous prendrons contact avec vous.</p>
         </section>
       </main>
 

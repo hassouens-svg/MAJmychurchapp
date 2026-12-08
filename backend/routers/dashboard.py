@@ -12,9 +12,9 @@ import urllib.parse
 from typing import Optional
 
 import jwt
-from fastapi import APIRouter, Header
+from fastapi import Depends, APIRouter, Header
 
-from utils.auth import SECRET_KEY, ALGORITHM
+from utils.auth import SECRET_KEY, ALGORITHM, require_account
 from utils.database import db
 from utils.helpers import get_discipolat_level
 from utils.static_data import STATIC_BERGERIES_DISCIPLES
@@ -58,8 +58,8 @@ def _promo_month(p: dict) -> Optional[str]:
 
 
 @router.get("/dashboard/data")
-async def dashboard_data(ville: Optional[str] = None, authorization: Optional[str] = Header(None)):
-    user = await _optional_user(authorization)
+async def dashboard_data(ville: Optional[str] = None,
+                         user: dict = Depends(require_account("super_admin", "pasteur", "responsable_eglise"))):
     forced = False
     if user and user.get("role") == "responsable_eglise" and user.get("city"):
         ville, forced = user["city"], True

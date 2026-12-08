@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import PageLoader from './components/PageLoader';
 import NotFoundPage from './pages/NotFoundPage';
+import CompteRequis, { ROLES } from './components/CompteRequis';
 import RoleHome from './components/RoleHome';
 import AccessGate from './components/AccessGate';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
@@ -8,6 +9,8 @@ import { CitiesProvider } from './contexts/CitiesContext';
 import { SelectedCityProvider } from './contexts/SelectedCityContext';
 import { AuthProvider } from './contexts/AuthContext';
 const HomePage = lazy(() => import('./pages/HomePage'));
+const ImportFichiersPage = lazy(() => import('./pages/ImportFichiersPage'));
+const FIAffectationsPage = lazy(() => import('./pages/FIAffectationsPage'));
 const PromotionsPage = lazy(() => import('./pages/PromotionsPage'));
 const PromotionDetailPage = lazy(() => import('./pages/PromotionDetailPage'));
 const PromotionPersonnePage = lazy(() => import('./pages/PromotionPersonnePage'));
@@ -93,7 +96,7 @@ function App() {
           <Route path="/visitors" element={<VisitorsPage />} />
           <Route path="/visitor/:id" element={<VisitorDetailPage />} />
           <Route path="/referents" element={<ReferentsPage />} />
-          <Route path="/cities" element={<CitiesPage />} />
+          <Route path="/cities" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Gestion des villes"><CitiesPage /></CompteRequis>} />
 
           
           {/* Dynamique Évangélisation Routes (public - no auth) */}
@@ -136,20 +139,20 @@ function App() {
           <Route path="/select-ville-stars" element={<SelectVilleStarsPage />} />
           
           {/* Accès Bergers Église - Sélecteur de ville public */}
-          <Route path="/select-ville-bergers-eglise" element={<SelectVilleBergersEglisePage />} />
+          <Route path="/select-ville-bergers-eglise" element={<CompteRequis roles={ROLES.BERGERS} titre="Accès Bergers d'Église"><SelectVilleBergersEglisePage /></CompteRequis>} />
           
           <Route path="/familles-impact/dashboard-responsable-secteur" element={<DashboardResponsableSecteurPage />} />
           <Route path="/culte-stats" element={<CulteStatsPage />} />
-          <Route path="/acces-specifiques" element={<AccesSpecifiquesPage />} />
-          <Route path="/acces-bergers-eglise" element={<AccesBergersEglisePage />} />
+          <Route path="/acces-specifiques" element={<CompteRequis roles={ROLES.DIRECTION} titre="Accès spécifiques"><AccesSpecifiquesPage /></CompteRequis>} />
+          <Route path="/acces-bergers-eglise" element={<CompteRequis roles={ROLES.BERGERS} titre="Accès Bergers d'Église"><AccesBergersEglisePage /></CompteRequis>} />
           <Route path="/select-department" element={<SelectDepartmentPage />} />
           <Route path="/select-account" element={<SelectAccountPage />} />
           <Route path="/select-ville" element={<SelectVillePage />} />
-          <Route path="/gestion-acces" element={<GestionAccesPage />} />
-          <Route path="/attribution-pilotes" element={<AttributionPilotesPage />} />
-          <Route path="/admin-data" element={<AdminDataPage />} />
-          <Route path="/affectation-responsables-secteur" element={<AffectationResponsablesSecteurPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/gestion-acces" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Gestion des accès"><GestionAccesPage /></CompteRequis>} />
+          <Route path="/attribution-pilotes" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Attribution des pilotes"><AttributionPilotesPage /></CompteRequis>} />
+          <Route path="/admin-data" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Gestion des données"><AdminDataPage /></CompteRequis>} />
+          <Route path="/affectation-responsables-secteur" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Responsables de secteur"><AffectationResponsablesSecteurPage /></CompteRequis>} />
+          <Route path="/notifications" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Notifications"><NotificationsPage /></CompteRequis>} />
           
           
           {/* Ministère des STARS */}
@@ -167,8 +170,10 @@ function App() {
           <Route path="/agenda-public" element={<AgendaPublicFormPage />} />
           
           {/* Database Explorer - Super Admin Only */}
-          <Route path="/admin/database" element={<DatabaseExplorerPage />} />
-          <Route path="/tableau-de-bord" element={<TableauDeBordPage />} />
+          <Route path="/admin/database" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Base de données"><DatabaseExplorerPage /></CompteRequis>} />
+          <Route path="/import-donnees" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Import de fichiers"><ImportFichiersPage /></CompteRequis>} />
+          <Route path="/familles-impact/affectations" element={<FIAffectationsPage />} />
+          <Route path="/tableau-de-bord" element={<CompteRequis roles={ROLES.BERGERS} titre="Tableau de bord"><TableauDeBordPage /></CompteRequis>} />
           <Route path="/promotions" element={<PromotionsPage />} />
           <Route path="/promotions/personne/:id" element={<PromotionPersonnePage />} />
           <Route path="/promotions/:ville" element={<PromotionsPage />} />

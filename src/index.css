@@ -146,3 +146,7 @@
 .logo-tile { animation: logo-float 6s ease-in-out infinite; }
 @keyframes logo-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .logo-tile { animation: none; } }
+
+/* Cartes Leaflet : restent sous les en-têtes, menus et fenêtres de l'application */
+.leaflet-container { isolation: isolate; z-index: 0; font-family: inherit; }
+.carte-fi .leaflet-popup-content { margin: 10px 12px; }

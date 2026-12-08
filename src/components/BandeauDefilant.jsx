@@ -4,7 +4,6 @@ import { toast } from 'sonner';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from './ui/dialog';
-import { getGateToken } from '../lib/session';
 
 export const DEFAULT_BANDEAU = [
   '2026, Année du Discipolat',
@@ -46,7 +45,7 @@ export default function BandeauDefilant({ canEdit = false }) {
     try {
       const r = await fetch('/api/settings/bandeau', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getGateToken() || ''}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
         body: JSON.stringify({ messages: lines }),
       });
       const d = await r.json().catch(() => ({}));

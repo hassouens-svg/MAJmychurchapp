@@ -1,7 +1,8 @@
 /**
  * Session d'accès à l'application (porte d'entrée unique, vérifiée par /api/gate).
- * Pour l'instant, une fois passée, tous les modules sont ouverts sans autre mot de passe :
- * la session agit comme un compte « super admin » commun. Les accès par rôle viendront ensuite.
+ * Une fois passée, les modules ordinaires sont ouverts sans autre mot de passe (session commune).
+ * Les espaces protégés (tableau de bord, Bergers d'Église, administration) demandent en plus
+ * la connexion d'un vrai compte : voir loginAccount / leaveAccount et le composant CompteRequis.
  */
 export const GATE_KEY = 'gate_token';
 export const SESSION_USER_ID = 'session-globale';
@@ -21,13 +22,36 @@ export const isGateOpen = () => {
   return !!(p && p.k === 'session' && p.exp > Date.now());
 };
 
+export const SESSION_USER = {
+  id: SESSION_USER_ID, username: 'ICC BFC-Italie', role: 'super_admin', city: 'Dijon', is_session_globale: true,
+};
+
 export const openSession = (token) => {
   localStorage.setItem(GATE_KEY, token);
-  // Compte commun : ouvre tous les modules sans nouvelle connexion
+  // Session commune : ouvre les modules ordinaires sans nouvelle connexion
   localStorage.setItem('token', token);
-  localStorage.setItem('user', JSON.stringify({
-    id: SESSION_USER_ID, username: 'ICC BFC-Italie', role: 'super_admin', city: 'Dijon', is_session_globale: true,
-  }));
+  localStorage.setItem('user', JSON.stringify(SESSION_USER));
+};
+
+const readUser = () => { try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; } };
+
+/** Un vrai compte (super admin, pasteur, berger d'église…) est-il connecté par-dessus la session commune ? */
+export const currentAccount = () => {
+  const u = readUser();
+  return u && u.id !== SESSION_USER_ID ? u : null;
+};
+
+export const loginAccount = (token, user) => {
+  localStorage.setItem('token', token);
+  localStorage.setItem('user', JSON.stringify(user));
+};
+
+/** Quitte le compte et revient à la session commune (sans refermer l'accès à l'application). */
+export const leaveAccount = (redirect = '/') => {
+  const gate = getGateToken();
+  ['original_user', 'selected_department', 'selected_role'].forEach((k) => localStorage.removeItem(k));
+  if (gate) openSession(gate); else closeSession();
+  if (redirect) window.location.href = redirect;
 };
 
 export const closeSession = () => {

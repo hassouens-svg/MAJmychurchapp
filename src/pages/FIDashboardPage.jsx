@@ -444,13 +444,22 @@ const FIDashboardPage = () => {
             <ArrowLeft className="h-4 w-4 mr-2" />
             Retour
           </Button>
-          <Button 
-            variant="ghost" 
-            onClick={() => navigate('/')} 
-            className="text-gray-600 hover:text-gray-900"
-          >
-            <Home className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={() => navigate(`/familles-impact/affectations${villeParam ? `?ville=${encodeURIComponent(villeParam)}` : ''}`)}
+              className="bg-indigo-600 text-white hover:bg-indigo-700"
+            >
+              <MapPin className="h-4 w-4 mr-2" />
+              Orienter les nouveaux
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => navigate('/')}
+              className="text-gray-600 hover:text-gray-900"
+            >
+              <Home className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
 

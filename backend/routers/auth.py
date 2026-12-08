@@ -6,7 +6,7 @@ from typing import List, Optional, Dict, Any, Union
 from datetime import datetime, timezone, timedelta
 from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from utils.database import db
-from utils.auth import get_current_user, is_super_admin, is_superviseur, hash_password, verify_password, create_access_token, security
+from utils.auth import get_current_user, is_super_admin, is_superviseur, hash_password, verify_password, create_access_token, security, require_account
 import uuid
 from uuid import uuid4
 import urllib.parse
@@ -87,7 +87,7 @@ async def register_visitor(visitor_data: VisitorCreate):
 # ==================== USER ROUTES ====================
 
 @router.post("/users")
-async def create_user(user_data: UserCreate, current_user: dict = Depends(get_current_user)):
+async def create_user(user_data: UserCreate, current_user: dict = Depends(require_account())):
     """Create a new user - Super Admin can create any role, others can create referents only"""
     # Permission checks
     if current_user["role"] == "super_admin":
@@ -155,12 +155,12 @@ async def create_user(user_data: UserCreate, current_user: dict = Depends(get_cu
     return {"message": "User created successfully", "id": user.id}
 
 @router.post("/users/referent")
-async def create_referent(user_data: UserCreate, current_user: dict = Depends(get_current_user)):
+async def create_referent(user_data: UserCreate, current_user: dict = Depends(require_account())):
     """Legacy endpoint for creating referents - redirects to /users"""
     return await create_user(user_data, current_user)
 
 @router.get("/users/referents")
-async def get_referents(current_user: dict = Depends(get_current_user)):
+async def get_referents(current_user: dict = Depends(require_account())):
     # Get all users - seul super_admin voit toutes les villes
     query = {"role": {"$in": ["referent", "accueil", "promotions", "superviseur_promos", "superviseur_fi", "pilote_fi", "responsable_secteur", "pasteur", "super_admin", "responsable_eglise", "gestion_projet", "responsable_evangelisation", "respo_departement", "star"]}}
     
@@ -173,7 +173,7 @@ async def get_referents(current_user: dict = Depends(get_current_user)):
     return referents
 
 @router.put("/users/{user_id}")
-async def update_user(user_id: str, update_data: UserUpdate, current_user: dict = Depends(get_current_user)):
+async def update_user(user_id: str, update_data: UserUpdate, current_user: dict = Depends(require_account())):
     """Update user information"""
     
     # Cas spécial : permettre aux users de mettre à jour leurs propres informations
@@ -255,7 +255,7 @@ async def update_user(user_id: str, update_data: UserUpdate, current_user: dict 
     return {"message": "User updated successfully"}
 
 @router.delete("/users/{user_id}")
-async def delete_user(user_id: str, current_user: dict = Depends(get_current_user)):
+async def delete_user(user_id: str, current_user: dict = Depends(require_account())):
     """Delete a user (Admin only)"""
     user_to_delete = await db.users.find_one({"id": user_id})
     if not user_to_delete:
@@ -303,7 +303,7 @@ async def delete_user(user_id: str, current_user: dict = Depends(get_current_use
     raise HTTPException(status_code=403, detail="Only admin can delete users")
 
 @router.put("/users/{user_id}/block")
-async def block_user(user_id: str, current_user: dict = Depends(get_current_user)):
+async def block_user(user_id: str, current_user: dict = Depends(require_account())):
     """Block a user (Super Admin only)"""
     if not is_super_admin(current_user):
         raise HTTPException(status_code=403, detail="Only super admin can block users")
@@ -316,7 +316,7 @@ async def block_user(user_id: str, current_user: dict = Depends(get_current_user
     return {"message": "User blocked successfully"}
 
 @router.put("/users/{user_id}/unblock")
-async def unblock_user(user_id: str, current_user: dict = Depends(get_current_user)):
+async def unblock_user(user_id: str, current_user: dict = Depends(require_account())):
     """Unblock a user (Super Admin only)"""
     if not is_super_admin(current_user):
         raise HTTPException(status_code=403, detail="Only super admin can unblock users")
@@ -334,7 +334,7 @@ class PasswordReset(BaseModel):
 
 
 @router.put("/users/{user_id}/reset-password")
-async def reset_user_password(user_id: str, password_data: PasswordReset, current_user: dict = Depends(get_current_user)):
+async def reset_user_password(user_id: str, password_data: PasswordReset, current_user: dict = Depends(require_account())):
     """Reset user password (Super Admin only)"""
     if not is_super_admin(current_user):
         raise HTTPException(status_code=403, detail="Only super admin can reset passwords")

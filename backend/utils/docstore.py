@@ -11,6 +11,7 @@ supabase/migrations/20261208000000_fonctions_application.sql.
 """
 from __future__ import annotations
 
+import contextvars
 import copy
 import json
 import os
@@ -90,6 +91,21 @@ class MemoryBackend:
 
     async def tables(self):
         return sorted(self.data)
+
+
+# --------------------------------------------------------------------------- cache par requête
+
+# Pendant une requête HTTP, une collection lue plusieurs fois est chargée en entier une seule fois
+# (les pages qui comptent les membres FI par FI, par exemple, évitent ainsi des dizaines d'allers-retours).
+_request_cache: contextvars.ContextVar = contextvars.ContextVar('docstore_cache', default=None)
+
+
+def start_request_cache():
+    return _request_cache.set({'full': {}, 'hits': {}})
+
+
+def end_request_cache(token):
+    _request_cache.reset(token)
 
 
 # --------------------------------------------------------------------------- utilitaires
@@ -212,9 +228,25 @@ class Collection:
         self._store, self.name = store, name
 
     async def _load(self, filt):
+        cache = _request_cache.get()
+        if cache is None:
+            return await self._store.backend.find(self.name, _pushdown(filt))
+        if self.name in cache['full']:
+            return cache['full'][self.name]  # mongomock applique ensuite le filtre complet
+        hits = cache['hits'][self.name] = cache['hits'].get(self.name, 0) + 1
+        if hits >= 2:
+            rows = await self._store.backend.find(self.name, {})
+            cache['full'][self.name] = rows
+            return rows
         return await self._store.backend.find(self.name, _pushdown(filt))
 
+    def _invalidate(self):
+        cache = _request_cache.get()
+        if cache is not None:
+            cache['full'].pop(self.name, None)
+
     async def _apply(self, work: _Work):
+        self._invalidate()
         upserts, deletes = work.changes()
         if upserts:
             await self._store.backend.upsert(self.name, upserts)
@@ -249,6 +281,7 @@ class Collection:
     async def insert_one(self, document, **kwargs):
         rid = _new_id(document)
         document['_id'] = rid  # comme Motor, le document reçoit son _id
+        self._invalidate()
         await self._store.backend.upsert(self.name, [[rid, _to_json(document)]])
         return SimpleNamespace(inserted_id=rid, acknowledged=True)
 
@@ -259,6 +292,7 @@ class Collection:
             d['_id'] = rid
             ids.append(rid)
             rows.append([rid, _to_json(d)])
+        self._invalidate()
         if rows:
             await self._store.backend.upsert(self.name, rows)
         return SimpleNamespace(inserted_ids=ids, acknowledged=True)
