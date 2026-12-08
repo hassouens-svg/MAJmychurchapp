@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useCities } from '../contexts/CitiesContext';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
-import { getUsers, createUser, updateUser, deleteUser, blockUser, unblockUser, getCities, getSecteurs, getFamillesImpact, getUser, resetUserPassword, exportCredentials } from '../utils/api';
+import { getUsers, createUser, updateUser, deleteUser, blockUser, unblockUser, getCities, getSecteurs, getFamillesImpact, getUser, resetUserPassword } from '../utils/api';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -29,8 +29,6 @@ const GestionAccesPage = () => {
   const [isResetPasswordDialogOpen, setIsResetPasswordDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [newPassword, setNewPassword] = useState('');
-  const [showPasswords, setShowPasswords] = useState(false);
-  const [visiblePasswords, setVisiblePasswords] = useState({}); // Pour gérer l'affichage individuel
   const [newUser, setNewUser] = useState({
     username: '',
     password: '',
@@ -181,13 +179,6 @@ const GestionAccesPage = () => {
     window.location.reload();
   };
 
-  const togglePasswordVisibility = (userId) => {
-    setVisiblePasswords(prev => ({
-      ...prev,
-      [userId]: !prev[userId]
-    }));
-  };
-
   const handleBlockUser = async (userId) => {
     try {
       const userToBlock = users.find(u => u.id === userId);
@@ -306,39 +297,6 @@ const GestionAccesPage = () => {
             <p className="text-gray-500">Gérer les utilisateurs et leurs permissions</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {/* Bouton pour voir/cacher tous les mots de passe (super_admin uniquement) */}
-            {user?.role === 'super_admin' && (
-              <Button 
-                variant="outline" 
-                onClick={() => setShowPasswords(!showPasswords)}
-                className="flex items-center gap-2"
-              >
-                <Eye className="h-4 w-4" />
-                {showPasswords ? 'Masquer les mots de passe' : 'Voir les mots de passe'}
-              </Button>
-            )}
-            {user?.role === 'super_admin' && (
-              <Button 
-                variant="outline" 
-                onClick={async () => {
-                  try {
-                    const blob = await exportCredentials();
-                    const url = window.URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `credentials_${new Date().toISOString().split('T')[0]}.xlsx`;
-                    a.click();
-                    toast.success('Export réussi!');
-                  } catch (error) {
-                    toast.error('Erreur lors de l\'export');
-                  }
-                }}
-                className="flex items-center gap-2"
-              >
-                <Download className="h-4 w-4" />
-                Exporter les identifiants
-              </Button>
-            )}
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button>
@@ -573,9 +531,6 @@ const GestionAccesPage = () => {
                     <th className="text-left p-2">Utilisateur</th>
                     <th className="text-left p-2">Ville</th>
                     <th className="text-left p-2">Rôle</th>
-                    {user?.role === 'super_admin' && (
-                      <th className="text-left p-2">Mot de passe</th>
-                    )}
                     <th className="text-left p-2">Statut</th>
                     <th className="text-right p-2">Actions</th>
                   </tr>
@@ -590,26 +545,6 @@ const GestionAccesPage = () => {
                           {getRoleLabel(u.role)}
                         </span>
                       </td>
-                      {user?.role === 'super_admin' && (
-                        <td className="p-2">
-                          <div className="flex items-center gap-2">
-                            {visiblePasswords[u.id] ? (
-                              <code className="text-xs bg-gray-100 px-2 py-1 rounded">{u.plain_password || '***'}</code>
-                            ) : (
-                              <span className="text-gray-400 text-xs">•••••••</span>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => togglePasswordVisibility(u.id)}
-                              title={visiblePasswords[u.id] ? "Masquer" : "Afficher"}
-                              className="h-6 w-6 p-0"
-                            >
-                              <Eye className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </td>
-                      )}
                       <td className="p-2">
                         {u.is_blocked ? (
                           <span className="px-2 py-1 bg-red-100 text-red-800 rounded text-xs">Bloqué</span>

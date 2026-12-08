@@ -37,8 +37,6 @@ const MinistereStarsDepartementPage = () => {
   const [plannings, setPlannings] = useState([]);
   const [currentPlanning, setCurrentPlanning] = useState({ entries: [] });
   const [isEditMode, setIsEditMode] = useState(false);
-  const [showCodeDialog, setShowCodeDialog] = useState(false);
-  const [codeInput, setCodeInput] = useState('');
   const [showExportDialog, setShowExportDialog] = useState(false);
   const [exportFromWeek, setExportFromWeek] = useState(1);
   const [exportToWeek, setExportToWeek] = useState(52);
@@ -493,29 +491,8 @@ const MinistereStarsDepartementPage = () => {
     return plannings.some(p => p.semaine === week && p.annee === selectedYear);
   };
 
-  // Vérification du code pour modifier
-  const handleRequestEdit = () => {
-    setCodeInput('');
-    setShowCodeDialog(true);
-  };
-
-  const verifyCode = async () => {
-    try {
-      const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/stars/verify-planning-code`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: codeInput })
-      });
-      const data = await res.json();
-      if (data.valid) {
-        setShowCodeDialog(false);
-        setIsEditMode(true);
-        toast.success('Code validé');
-      } else {
-        toast.error('Code incorrect');
-      }
-    } catch { toast.error('Erreur de vérification'); }
-  };
+  // Modification du planning : ouverte à toute personne entrée dans l'application
+  const handleRequestEdit = () => setIsEditMode(true);
 
   // Export PDF du planning
   const getWeekDateRange = (week, year) => {
@@ -1169,33 +1146,6 @@ const MinistereStarsDepartementPage = () => {
               <Button onClick={handleForceSchedule} className="flex-1 bg-orange-600 hover:bg-orange-700">
                 Programmer quand même
               </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Dialog Code de modification */}
-      <Dialog open={showCodeDialog} onOpenChange={setShowCodeDialog}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Lock className="h-5 w-5 text-purple-600" />
-              Code de modification
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <p className="text-sm text-gray-600">Entrez le code pour modifier le planning</p>
-            <Input
-              type="password"
-              value={codeInput}
-              onChange={e => setCodeInput(e.target.value)}
-              placeholder="Code..."
-              onKeyDown={e => e.key === 'Enter' && verifyCode()}
-              data-testid="planning-code-input"
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={verifyCode} className="flex-1 bg-purple-600 hover:bg-purple-700">Valider</Button>
-              <Button variant="outline" onClick={() => setShowCodeDialog(false)}>Annuler</Button>
             </div>
           </div>
         </DialogContent>

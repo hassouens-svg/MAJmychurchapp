@@ -1414,15 +1414,6 @@ async def get_agenda_presences(departement: str, programme_type: Optional[str] =
         return {"presences": []}
 
 
-@router.post("/stars/verify-planning-code")
-async def verify_planning_code(data: dict):
-    """Vérifier le code de modification du planning"""
-    code = data.get("code", "")
-    if code == "icc0102":
-        return {"valid": True}
-    return {"valid": False}
-
-
 @router.get("/stars/planning-public/{departement}")
 async def get_department_plannings_public(departement: str, annee: Optional[int] = None):
     """Récupérer les plannings d'un département (accès public en lecture)"""

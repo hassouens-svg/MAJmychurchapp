@@ -188,7 +188,7 @@ contacts récoltés.
 - **Star** : prénom, nom, jour / mois de naissance (pop-ups d'anniversaire), départements, ville, statut (actif…).
 - Recensement public, stars multi-départements vs un seul département, statistiques.
 - **Planning** hebdomadaire sur 52 semaines par département, détection de conflits (même star dans deux départements),
-  KPI des stars en service ; modification protégée par le code **icc0102** ; export PDF par semaines / mois.
+  KPI des stars en service ; export PDF par semaines / mois.
 - **Agenda** de département (programmes, prière) avec **présences** et historique.
 - **My Presents** : badgeage par QR code des stars présentes (historique des badges).
 - **Remontées** / suggestions anonymes lues par pasteur et super admin.""",
