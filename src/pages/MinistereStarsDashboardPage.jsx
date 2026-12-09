@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { lienPublic } from '../lib/eglise';
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import LayoutMinistereStars from '../components/LayoutMinistereStars';
 import { getUser } from '../utils/api';
@@ -588,12 +589,12 @@ const MinistereStarsDashboardPage = () => {
                 <input
                   type="text"
                   readOnly
-                  value={`${window.location.origin}/recensement-stars`}
+                  value={lienPublic('/recensement-stars')}
                   className="flex-1 px-3 py-2 border rounded-md bg-gray-50"
                 />
                 <Button
                   onClick={() => {
-                    navigator.clipboard.writeText(`${window.location.origin}/recensement-stars`);
+                    navigator.clipboard.writeText(lienPublic('/recensement-stars'));
                     toast.success('Lien copié !');
                   }}
                 >

@@ -6,7 +6,7 @@ const GatePage = lazy(() => import('../pages/GatePage'));
 const ChoixVillePage = lazy(() => import('../pages/ChoixVillePage'));
 
 /** Formulaires publics (QR codes) qui restent accessibles sans connexion. */
-const PUBLIC_PATHS = ['/register', '/recensement-stars', '/recensement-stars/merci', '/matrice-competences', '/matrice-competences/ajouter'];
+const PUBLIC_PATHS = ['/register', '/recensement-stars', '/recensement-stars/merci', '/matrice-competences', '/matrice-competences/ajouter', '/hyper-admin'];
 
 export default function AccessGate({ children }) {
   const { pathname } = useLocation();

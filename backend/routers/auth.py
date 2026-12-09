@@ -92,18 +92,32 @@ async def connexion_site(data: ConnexionSite):
     ticket = read_gate(data.ticket, "ticket")
     if not ticket or ticket.get("e") != identifiant_signe(identifiant):
         raise HTTPException(status_code=400, detail="Le code de vérification a expiré. Recommencez.")
-    candidats = await db.users.find(
-        {"username": {"$regex": f"^{re.escape(identifiant)}$", "$options": "i"}}, {"_id": 0}).to_list(None)
-    user = next((u for u in candidats if u.get("password") and verify_password(data.password, u["password"])), None)
+    from utils.eglises import PRINCIPALE, espace, toutes_les_eglises
+    # Le compte est cherché dans chaque église (l'église d'origine d'abord) ; ses données restent dans son église
+    user, code = None, PRINCIPALE
+    for e in await toutes_les_eglises():
+        if not e["principale"] and not e.get("actif", True):
+            continue
+        async with espace(e["id"]):
+            candidats = await db.users.find(
+                {"username": {"$regex": f"^{re.escape(identifiant)}$", "$options": "i"}}, {"_id": 0}).to_list(None)
+        user = next((u for u in candidats if u.get("password") and verify_password(data.password, u["password"])), None)
+        if user:
+            code = e["id"]
+            break
     if not user:
         await ecrire({"type": "connexion_refusee", "acces": "compte", "identifiant": identifiant[:60]})
         await asyncio.sleep(0.8)
         raise HTTPException(status_code=401, detail="Identifiant ou mot de passe incorrect.")
     if user.get("is_blocked"):
         raise HTTPException(status_code=403, detail="Votre compte a été bloqué. Contactez l'administrateur.")
-    await ecrire({"type": "connexion", "acces": "compte", "compte_id": user["id"], "role": user.get("role"), "ville": user.get("city")})
-    jeton = sign_gate({"k": "session", "s": "compte", "u": user["id"], "r": user.get("role"), "v": user.get("city") or "",
-                       "exp": int(time.time() * 1000) + SESSION_SITE_MS})
+    session = {"k": "session", "s": "compte", "u": user["id"], "r": user.get("role"), "v": user.get("city") or "",
+               "exp": int(time.time() * 1000) + SESSION_SITE_MS}
+    if code != PRINCIPALE:
+        session["t"] = code  # église du compte : toutes ses requêtes iront dans les tables de cette église
+    async with espace(code):
+        await ecrire({"type": "connexion", "acces": "compte", "compte_id": user["id"], "role": user.get("role"), "ville": user.get("city")})
+    jeton = sign_gate(session)
     return {
         "token": jeton,
         "user": {
@@ -174,7 +188,8 @@ async def create_user(user_data: UserCreate, current_user: dict = Depends(requir
     import re
     user_data.username = user_data.username.strip()
     existing = await db.users.find_one({"username": {"$regex": f"^{re.escape(user_data.username)}$", "$options": "i"}})
-    if existing:
+    from utils.eglises import identifiant_pris
+    if existing or await identifiant_pris(user_data.username):  # unique aussi entre les églises
         raise HTTPException(status_code=400, detail="Cet identifiant est déjà utilisé.")
     
     # Hash password and create user
@@ -273,6 +288,9 @@ async def update_user(user_id: str, update_data: UserUpdate, current_user: dict 
             "id": {"$ne": user_id},
             **city_filter
         })
+        from utils.eglises import code_courant, identifiant_pris
+        if not existing and await identifiant_pris(update_data.username, sauf=code_courant()):
+            existing = True  # identifiant déjà pris dans une autre église
         if existing:
             raise HTTPException(status_code=400, detail="Username already exists")
         update_dict["username"] = update_data.username

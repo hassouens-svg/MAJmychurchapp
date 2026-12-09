@@ -9,6 +9,7 @@ import {
   AlertDialogHeader, AlertDialogTitle,
 } from '../components/ui/alert-dialog';
 import { MATRICE_EXPLICATION } from '../components/matrice/MatriceChamps';
+import { lienPublic } from '../lib/eglise';
 
 const API = import.meta.env.VITE_BACKEND_URL || '';
 const auth = () => ({ Authorization: `Bearer ${localStorage.getItem('token') || ''}` });
@@ -19,7 +20,7 @@ export default function MatriceGestionPage() {
   const [fiches, setFiches] = useState(null);
   const [q, setQ] = useState('');
   const [aSupprimer, setASupprimer] = useState(null);
-  const lien = `${window.location.origin}/matrice-competences/ajouter`;
+  const lien = lienPublic('/matrice-competences/ajouter');
 
   const charger = () => fetch(`${API}/api/competences`, { headers: auth() })
     .then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then(setFiches).catch(() => toast.error('Chargement impossible.'));

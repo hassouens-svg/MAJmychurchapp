@@ -13,6 +13,7 @@ import { useCities } from '../contexts/CitiesContext';
 import { useSelectedCity } from '../contexts/SelectedCityContext';
 import { cn } from '../lib/utils';
 import { getRoleLabel } from '../lib/roles';
+import { moduleActif, moduleDeLaPage, useEglise } from '../lib/eglise';
 
 const SECTION_LABELS = {
   promotions: 'Accueil & Promotions',
@@ -137,7 +138,7 @@ const groupBySection = (items) => {
   return groups;
 };
 
-const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout }) => (
+const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout, nomEglise }) => (
   <div className="flex h-full flex-col border-r bg-white text-slate-700">
     <button
       type="button"
@@ -146,7 +147,7 @@ const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout }) => (
     >
       <img src="/logo-icc.png" alt="ICC" className="h-10 w-10 rounded-md object-cover" />
       <div className="min-w-0">
-        <p className="text-sm font-bold leading-tight tracking-tight text-slate-900">ICC BFC-Italie</p>
+        <p className="text-sm font-bold leading-tight tracking-tight text-slate-900">{nomEglise}</p>
         <p className="truncate text-xs text-slate-400">MyChurchApp</p>
       </div>
     </button>
@@ -236,11 +237,15 @@ const Layout = ({ children }) => {
   const activeDepartment = localStorage.getItem('selected_department');
   const isImpersonating = localStorage.getItem('is_impersonating') === 'true';
 
+  const eglise = useEglise();
   const groups = useMemo(
     () => (user?.acces === 'ville'
       ? menuAccesVille(user, location.pathname)
-      : groupBySection(filterNavItems(buildNavItems(user), user, activeDepartment))),
-    [user?.role, user?.city, user?.assigned_fi_id, user?.acces, activeDepartment, location.pathname]
+      : groupBySection(filterNavItems(buildNavItems(user), user, activeDepartment)))
+      // Modules désactivés pour cette église : leurs pages disparaissent du menu
+      .map((g) => ({ ...g, items: g.items.filter((i) => moduleActif(eglise, moduleDeLaPage(i.path)) && !(i.path === '/import-donnees' && eglise && !eglise.principale)) }))
+      .filter((g) => g.items.length),
+    [user?.role, user?.city, user?.assigned_fi_id, user?.acces, activeDepartment, location.pathname, eglise]
   );
 
   useEffect(() => {
@@ -301,14 +306,14 @@ const Layout = ({ children }) => {
     <div className="min-h-screen bg-background">
       {/* Barre latérale desktop */}
       <aside className="no-print fixed inset-y-0 left-0 z-40 hidden w-64 lg:block">
-        <SidebarContent {...sidebarProps} />
+        <SidebarContent nomEglise={eglise.nom} {...sidebarProps} />
       </aside>
 
       {/* Barre latérale mobile */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-72 border-0 p-0 [&>button]:text-slate-500">
           <SheetTitle className="sr-only">Menu</SheetTitle>
-          <SidebarContent {...sidebarProps} />
+          <SidebarContent nomEglise={eglise.nom} {...sidebarProps} />
         </SheetContent>
       </Sheet>
 
@@ -334,7 +339,7 @@ const Layout = ({ children }) => {
             <div className="hidden min-w-0 items-center gap-2 md:flex">
               <Church className="h-4 w-4 text-primary" />
               <span className="truncate text-sm font-semibold">
-                ICC BFC-Italie{!canSelectCity && user?.city ? ` · ${user.city}` : ''}
+                {eglise.nom}{!canSelectCity && user?.city ? ` · ${user.city}` : ''}
               </span>
             </div>
 

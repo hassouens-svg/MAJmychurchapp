@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Copy, Mail, MapPin, Phone, Plus, Search, Sparkles, X } from 'lucide-react';
 import { MATRICE_EXPLICATION } from '../components/matrice/MatriceChamps';
+import { lienPublic } from '../lib/eglise';
 
 const API = import.meta.env.VITE_BACKEND_URL || '';
 
@@ -88,7 +89,7 @@ export default function MatriceCompetencesPage() {
   const [ville, setVille] = useState('');
   const [situation, setSituation] = useState('');
   const [copie, setCopie] = useState(false);
-  const lien = `${window.location.origin}/matrice-competences/ajouter`;
+  const lien = lienPublic('/matrice-competences/ajouter');
 
   useEffect(() => {
     document.title = 'Matrice de compétence · ICC BFC-Italie';

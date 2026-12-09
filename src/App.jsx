@@ -18,6 +18,7 @@ const ImportFichiersPage = lazy(() => import('./pages/ImportFichiersPage'));
 const JournauxPage = lazy(() => import('./pages/JournauxPage'));
 const UtilisationPage = lazy(() => import('./pages/UtilisationPage'));
 const EmailsPage = lazy(() => import('./pages/EmailsPage'));
+const HyperAdminPage = lazy(() => import('./pages/HyperAdminPage'));
 const FidelesPage = lazy(() => import('./pages/FidelesPage'));
 const MatriceCompetencesPage = lazy(() => import('./pages/MatriceCompetencesPage'));
 const MatriceFormulairePage = lazy(() => import('./pages/MatriceFormulairePage'));
@@ -188,6 +189,7 @@ function App() {
           
           {/* Database Explorer - Super Admin Only */}
           <Route path="/admin/database" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Base de données"><DatabaseExplorerPage /></CompteRequis>} />
+          <Route path="/hyper-admin" element={<HyperAdminPage />} />
           <Route path="/emails" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="E-mails automatiques"><EmailsPage /></CompteRequis>} />
           <Route path="/utilisation" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Utilisation de l'application"><UtilisationPage /></CompteRequis>} />
           <Route path="/fideles" element={<CompteRequis roles={ROLES.BERGERS} titre="Base des fidèles"><FidelesPage /></CompteRequis>} />

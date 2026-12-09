@@ -10,17 +10,18 @@ import {
 import { PERIODES, periodRange } from '../lib/dashboard/analytics';
 import { getUser } from '../utils/api';
 import { useSelectedCity } from '../contexts/SelectedCityContext';
+import { moduleActif, useEglise } from '../lib/eglise';
 
 const API = import.meta.env.VITE_BACKEND_URL;
 const TABS = [
   { id: 'ensemble', label: "Vue d'ensemble", View: OverviewView },
-  { id: 'accueil', label: 'Accueil & cultes', View: AccueilView },
-  { id: 'promotions', label: 'Promotions', View: PromotionsView },
-  { id: 'discipolat', label: 'Discipolat', View: DiscipolatView },
-  { id: 'fi', label: "Familles d'Impact", View: FIView },
-  { id: 'evangelisation', label: 'Évangélisation', View: EvangelisationView },
-  { id: 'mpi', label: 'Prière (MPI)', View: MPIView },
-  { id: 'stars', label: 'Stars', View: StarsView },
+  { id: 'accueil', label: 'Accueil & cultes', View: AccueilView, module: 'accueil' },
+  { id: 'promotions', label: 'Promotions', View: PromotionsView, module: 'promotions' },
+  { id: 'discipolat', label: 'Discipolat', View: DiscipolatView, module: 'promotions' },
+  { id: 'fi', label: "Familles d'Impact", View: FIView, module: 'familles-impact' },
+  { id: 'evangelisation', label: 'Évangélisation', View: EvangelisationView, module: 'evangelisation' },
+  { id: 'mpi', label: 'Prière (MPI)', View: MPIView, module: 'mpi' },
+  { id: 'stars', label: 'Stars', View: StarsView, module: 'ministere-stars' },
 ];
 
 /**
@@ -30,7 +31,9 @@ const TABS = [
 export default function TableauDeBordPage() {
   const user = getUser();
   const [params, setParams] = useSearchParams();
-  const tab = TABS.some((t) => t.id === params.get('vue')) ? params.get('vue') : 'ensemble';
+  const eglise = useEglise();
+  const onglets = TABS.filter((t) => !t.module || moduleActif(eglise, t.module));
+  const tab = onglets.some((t) => t.id === params.get('vue')) ? params.get('vue') : 'ensemble';
   const periode = PERIODES.some((p) => p.id === params.get('periode')) ? params.get('periode') : '12m';
   const isGlobal = ['super_admin', 'pasteur'].includes(user?.role);
   const { selectedCity, setSelectedCity } = useSelectedCity();
@@ -95,7 +98,7 @@ export default function TableauDeBordPage() {
 
         <nav className="-mx-4 overflow-x-auto px-4 scrollbar-hide" aria-label="Modules">
           <div className="inline-flex min-w-full gap-1 rounded-xl border bg-card p-1 shadow-sm">
-            {TABS.map((t) => (
+            {onglets.map((t) => (
               <button key={t.id} type="button" onClick={() => set('vue', t.id)} aria-current={tab === t.id ? 'page' : undefined}
                 className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${tab === t.id ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
                 {t.label}

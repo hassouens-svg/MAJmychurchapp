@@ -7,6 +7,7 @@ import {
 import { logout } from '../utils/api';
 import { changeCity, currentAccount, gateInfo, leaveAccount } from '../lib/session';
 import BandeauDefilant from '../components/BandeauDefilant';
+import { moduleActif, useEglise } from '../lib/eglise';
 
 const HomePage = () => {
   const navigate = useNavigate();
@@ -15,6 +16,7 @@ const HomePage = () => {
   const villeAcces = acces?.acces === 'ville' ? acces.ville : null;
   // Administrateur : l'accès complet de la porte d'entrée, ou un compte super administrateur
   const isSuperAdmin = compte ? compte.role === 'super_admin' : acces?.acces === 'complet';
+  const eglise = useEglise();
 
   // Cacher le splash screen dès que la page est montée
   React.useEffect(() => {
@@ -70,7 +72,9 @@ const HomePage = () => {
     { id: 'ministere-stars', path: '/select-ville-stars', title: 'Ministère des STARS', text: "Suivi et bien-être des stars de l'église", icon: Star, tone: 'from-yellow-400 to-orange-500' },
     { id: 'matrice', path: '/matrice-competences', title: 'Matrice de compétence', text: "Les métiers et talents de l'église", icon: Sparkles, tone: 'from-teal-400 to-cyan-600' },
     // Accès ville : modules uniquement ; le tableau de bord passe par « Accès Bergers d'Église » avec un compte
-  ].filter((d) => !(villeAcces && !compte && d.id === 'tableau-de-bord'));
+  ].filter((d) => !(villeAcces && !compte && d.id === 'tableau-de-bord'))
+    // Modules désactivés pour cette église (espace Hyper Admin)
+    .filter((d) => moduleActif(eglise, { accueil: 'accueil', matrice: 'matrice' }[d.id] || d.id));
 
   return (
     <div className="flex min-h-screen flex-col bg-[linear-gradient(135deg,#25368a_0%,#2f3590_45%,#4b2a8c_100%)] text-white">
@@ -81,7 +85,7 @@ const HomePage = () => {
           <img src="/logo-icc.png" alt="" className="h-9 w-9 rounded-md object-cover shadow-md" />
           <div className="leading-tight">
             <p className="text-[15px] font-semibold tracking-tight">MyChurchApp</p>
-            <p className="text-xs text-white/65">ICC BFC-Italie</p>
+            <p className="text-xs text-white/65">{eglise.nom}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -127,8 +131,8 @@ const HomePage = () => {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-14 sm:px-8">
         <section className="flex flex-col items-center pb-8 pt-4 text-center animate-fade-in-up sm:pb-10">
           <img src="/logo-icc.png" alt="Logo Impact Centre Chrétien" className="logo-tile mb-5 h-20 w-20 rounded-xl object-cover shadow-[0_14px_34px_-12px_rgba(0,0,0,0.55)]" />
-          <h1 className="text-[34px] font-extrabold uppercase leading-tight tracking-tight sm:text-[56px]">ICC BFC-Italie</h1>
-          <p className="mt-2 text-[15px] text-white/85 sm:text-[20px]">Impact Centre Chrétien - Bourgogne-Franche-Comté et Italie</p>
+          <h1 className="text-[34px] font-extrabold uppercase leading-tight tracking-tight sm:text-[56px]">{eglise.nom}</h1>
+          {eglise.principale && <p className="mt-2 text-[15px] text-white/85 sm:text-[20px]">Impact Centre Chrétien - Bourgogne-Franche-Comté et Italie</p>}
           <h2 className="mt-8 text-[20px] font-bold sm:mt-12 sm:text-[28px]">Choisissez votre département</h2>
         </section>
 
@@ -172,7 +176,7 @@ const HomePage = () => {
             sous la supervision du <span className="text-white/90">Pasteur Narcisse HAMY</span>.
           </p>
           <p className="text-xs text-white/45">
-            © {new Date().getFullYear()} ICC BFC-Italie
+            © {new Date().getFullYear()} {eglise.nom}
           </p>
         </div>
       </footer>

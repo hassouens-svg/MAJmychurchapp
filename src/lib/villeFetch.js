@@ -1,4 +1,5 @@
 import { villeFixe } from './session';
+import { enteteEglise } from './eglise';
 
 /**
  * Ville fixée par l'accès (accès ville, ou compte rattaché à une ville) : toutes les listes de villes
@@ -10,8 +11,13 @@ export function installerFiltreVille() {
   window.__filtreVille = true;
   const origine = window.fetch.bind(window);
   window.fetch = async (input, init) => {
-    const res = await origine(input, init);
     const url = typeof input === 'string' ? input : input?.url || '';
+    // Pages publiques d'une autre église (lien « ?eglise=code ») : l'API doit servir cette église
+    const entete = enteteEglise();
+    if (entete['X-Eglise'] && /\/api\//.test(url)) {
+      init = { ...(init || {}), headers: { ...(init?.headers || {}), ...entete } };
+    }
+    const res = await origine(input, init);
     const fixe = villeFixe();
     if (!fixe || !res.ok || !/\/api\/cities\/public(\?|$)/.test(url)) return res;
     try {

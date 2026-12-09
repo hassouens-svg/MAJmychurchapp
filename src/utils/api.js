@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { enteteEglise } from '../lib/eglise';
 import { leaveAccount } from '../lib/session';
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
@@ -55,6 +56,7 @@ apiClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    Object.assign(config.headers, enteteEglise());
     return config;
   },
   (error) => Promise.reject(error)

@@ -294,13 +294,22 @@ async def cron(authorization: Optional[str] = Header(None)):
     secret = os.environ.get("CRON_SECRET")
     if not secret or authorization != f"Bearer {secret}":
         raise HTTPException(status_code=401, detail="Non autorisé.")
+    from utils.eglises import espace, toutes_les_eglises
     maintenant = datetime.now(timezone.utc)
     jour = maintenant.date().isoformat()
-    if await db.mail_parametres.find_one({"id": f"cron-{jour}"}):
-        return {"deja_fait": jour}  # une seule tournée par jour, même si l'appel est répété
-    await db.mail_parametres.insert_one({"id": f"cron-{jour}", "le": maintenant.isoformat()})
-    config = await _config()
-    return {"jour": jour, "bilan": [await executer(t, c, maintenant) for t, c in config.items() if _du_jour(t, c, maintenant)]}
+    bilan = {}
+    # Chaque église active (avec le module e-mails) envoie ses propres e-mails, depuis ses propres données
+    for e in await toutes_les_eglises():
+        if not e.get("actif", True) or "emails" in (e.get("modules_off") or []):
+            continue
+        async with espace(e["id"]):
+            if await db.mail_parametres.find_one({"id": f"cron-{jour}"}):
+                bilan[e["id"]] = "déjà fait"  # une seule tournée par jour, même si l'appel est répété
+                continue
+            await db.mail_parametres.insert_one({"id": f"cron-{jour}", "le": maintenant.isoformat()})
+            config = await _config()
+            bilan[e["id"]] = [await executer(t, c, maintenant) for t, c in config.items() if _du_jour(t, c, maintenant)]
+    return {"jour": jour, "bilan": bilan}
 
 
 # ---------- administration ----------

@@ -76,10 +76,20 @@ app.add_middleware(DynamicCORSMiddleware)
 
 @app.middleware("http")
 async def docstore_request_cache(request: Request, call_next):
-    from utils.docstore import start_request_cache, end_request_cache
+    from fastapi.responses import JSONResponse
+    from utils.docstore import start_request_cache, end_request_cache, entrer_espace, sortir_espace, prefixe_eglise
+    from utils.eglises import PRINCIPALE, resoudre_requete
     from routers.journal import journaliser_requete
     token = start_request_cache()
+    espace = None
     try:
+        # Église servie par la requête : l'église d'origine garde ses tables, les autres ont les leurs
+        chemin = request.url.path
+        if chemin.startswith("/api/") and not chemin.startswith("/api/hyper/") and request.method != "OPTIONS":
+            code, refus = await resoudre_requete(request)
+            if refus:
+                return JSONResponse(status_code=403, content={"detail": refus})
+            espace = entrer_espace(prefixe_eglise(None if code == PRINCIPALE else code))
         try:
             response = await call_next(request)
         except Exception:
@@ -88,6 +98,8 @@ async def docstore_request_cache(request: Request, call_next):
         await journaliser_requete(request, response.status_code)
         return response
     finally:
+        if espace is not None:
+            sortir_espace(espace)
         end_request_cache(token)
 
 # Configure logging
@@ -165,6 +177,8 @@ from routers.competences import router as competences_router
 api_router.include_router(competences_router)
 from routers.mails import router as mails_router
 api_router.include_router(mails_router)
+from routers.hyper import router as hyper_router
+api_router.include_router(hyper_router)
 
 app.include_router(api_router)
 

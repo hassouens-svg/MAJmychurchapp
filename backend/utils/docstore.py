@@ -101,6 +101,34 @@ class MemoryBackend:
 _request_cache: contextvars.ContextVar = contextvars.ContextVar('docstore_cache', default=None)
 
 
+# --------------------------------------------------------------------------- espaces (plusieurs églises)
+
+# Préfixe des tables de l'église servie par la requête en cours. Vide = l'église d'origine (ICC BFC-Italie) :
+# ses tables gardent exactement leur nom actuel. Une autre église a ses propres tables « e_<code>__<collection> »,
+# le registre de l'espace Hyper Admin est dans « hyper__<collection> ».
+_espace: contextvars.ContextVar = contextvars.ContextVar('docstore_espace', default='')
+
+
+def prefixe_eglise(code) -> str:
+    return f'e_{code}__' if code else ''
+
+
+def espace_courant() -> str:
+    return _espace.get()
+
+
+def entrer_espace(prefixe: str):
+    return _espace.set(prefixe or '')
+
+
+def sortir_espace(token):
+    _espace.reset(token)
+
+
+def _est_autre_espace(table: str) -> bool:
+    return table.startswith('hyper__') or (table.startswith('e_') and '__' in table)
+
+
 def start_request_cache():
     return _request_cache.set({'full': {}, 'hits': {}})
 
@@ -228,31 +256,35 @@ class Collection:
     def __init__(self, store: 'DocumentStore', name: str):
         self._store, self.name = store, name
 
+    @property
+    def _t(self) -> str:
+        return _espace.get() + self.name
+
     async def _load(self, filt):
         cache = _request_cache.get()
         if cache is None:
-            return await self._store.backend.find(self.name, _pushdown(filt))
-        if self.name in cache['full']:
-            return cache['full'][self.name]  # mongomock applique ensuite le filtre complet
-        hits = cache['hits'][self.name] = cache['hits'].get(self.name, 0) + 1
+            return await self._store.backend.find(self._t, _pushdown(filt))
+        if self._t in cache['full']:
+            return cache['full'][self._t]  # mongomock applique ensuite le filtre complet
+        hits = cache['hits'][self._t] = cache['hits'].get(self._t, 0) + 1
         if hits >= 2:
-            rows = await self._store.backend.find(self.name, {})
-            cache['full'][self.name] = rows
+            rows = await self._store.backend.find(self._t, {})
+            cache['full'][self._t] = rows
             return rows
-        return await self._store.backend.find(self.name, _pushdown(filt))
+        return await self._store.backend.find(self._t, _pushdown(filt))
 
     def _invalidate(self):
         cache = _request_cache.get()
         if cache is not None:
-            cache['full'].pop(self.name, None)
+            cache['full'].pop(self._t, None)
 
     async def _apply(self, work: _Work):
         self._invalidate()
         upserts, deletes = work.changes()
         if upserts:
-            await self._store.backend.upsert(self.name, upserts)
+            await self._store.backend.upsert(self._t, upserts)
         if deletes:
-            await self._store.backend.delete(self.name, deletes)
+            await self._store.backend.delete(self._t, deletes)
 
     # lecture
     def find(self, filter=None, projection=None, **kwargs):
@@ -283,7 +315,7 @@ class Collection:
         rid = _new_id(document)
         document['_id'] = rid  # comme Motor, le document reçoit son _id
         self._invalidate()
-        await self._store.backend.upsert(self.name, [[rid, _to_json(document)]])
+        await self._store.backend.upsert(self._t, [[rid, _to_json(document)]])
         return SimpleNamespace(inserted_id=rid, acknowledged=True)
 
     async def insert_many(self, documents, **kwargs):
@@ -295,7 +327,7 @@ class Collection:
             rows.append([rid, _to_json(d)])
         self._invalidate()
         if rows:
-            await self._store.backend.upsert(self.name, rows)
+            await self._store.backend.upsert(self._t, rows)
         return SimpleNamespace(inserted_ids=ids, acknowledged=True)
 
     async def _write(self, method, filter, *args, **kwargs):
@@ -332,7 +364,7 @@ class Collection:
     async def drop(self):
         rows = await self._load({})
         if rows:
-            await self._store.backend.delete(self.name, [r[0] for r in rows])
+            await self._store.backend.delete(self._t, [r[0] for r in rows])
 
 
 class DocumentStore:
@@ -360,12 +392,16 @@ class DocumentStore:
         cache = _request_cache.get()
         if cache is None:
             return
-        todo = [n for n in dict.fromkeys(names) if n not in cache['full']]
+        todo = [_espace.get() + n for n in dict.fromkeys(names) if _espace.get() + n not in cache['full']]
         rows = await asyncio.gather(*(self.backend.find(n, {}) for n in todo))
         cache['full'].update(zip(todo, rows))
 
     async def list_collection_names(self, **kwargs):
-        return list(await self.backend.tables())
+        # Chaque église ne voit que ses propres collections
+        p, tables = _espace.get(), await self.backend.tables()
+        if not p:
+            return [t for t in tables if not _est_autre_espace(t)]
+        return [t[len(p):] for t in tables if t.startswith(p)]
 
     async def command(self, *args, **kwargs):
         return {'ok': 1}
