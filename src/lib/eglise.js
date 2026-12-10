@@ -77,5 +77,6 @@ const PAGES_MODULES = [
   ['matrice', /^\/matrice-competences/],
   ['fideles', /^\/fideles/],
   ['emails', /^\/emails/],
+  ['evenements', /^\/evenements/],
 ];
 export const moduleDeLaPage = (chemin) => (PAGES_MODULES.find(([, re]) => re.test(chemin || '')) || [null])[0];

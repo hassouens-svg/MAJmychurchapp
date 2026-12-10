@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarRange, Contact, MapPin, RefreshCw, Sparkles } from 'lucide-react';
+import { CalendarDays, CalendarRange, Contact, MapPin, RefreshCw, Sparkles } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { Button } from '../components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
@@ -78,6 +78,7 @@ export default function TableauDeBordPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" asChild><Link to="/fideles" data-testid="lien-fideles"><Contact className="mr-2 h-4 w-4" />Base des fidèles</Link></Button>
             <Button variant="outline" asChild><Link to="/matrice-competences/gestion"><Sparkles className="mr-2 h-4 w-4" />Matrice de compétence</Link></Button>
+            {isGlobal && eglise.evenements && moduleActif(eglise, 'evenements') && <Button variant="outline" asChild><Link to="/evenements-gestion"><CalendarDays className="mr-2 h-4 w-4" />Événements</Link></Button>}
             {!(isGlobal && user) && (
             <Select value={ville || 'all'} disabled={data?.ville_imposee}
               onValueChange={(v) => { if (isGlobal) { setSelectedCity(v); const n = new URLSearchParams(params); n.delete('ville'); setParams(n, { replace: true }); } else set('ville', v); }}>

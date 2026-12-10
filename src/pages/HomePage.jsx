@@ -2,11 +2,12 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  Activity, BookOpen, Heart, Sparkles, LogOut, MapPin, ScrollText, Shield, Star, TrendingUp, UserCheck, UserPlus, Users, UploadCloud, UserCog,
+  Activity, BookOpen, CalendarDays, Heart, Sparkles, LogOut, MapPin, ScrollText, Shield, Star, TrendingUp, UserCheck, UserPlus, Users, UploadCloud, UserCog,
 } from 'lucide-react';
 import { logout } from '../utils/api';
 import { changeCity, currentAccount, gateInfo, leaveAccount } from '../lib/session';
 import BandeauDefilant from '../components/BandeauDefilant';
+import EvenementsDialog from '../components/EvenementsDialog';
 import { moduleActif, useEglise } from '../lib/eglise';
 
 const HomePage = () => {
@@ -17,6 +18,7 @@ const HomePage = () => {
   // Administrateur : l'accès complet de la porte d'entrée, ou un compte super administrateur
   const isSuperAdmin = compte ? compte.role === 'super_admin' : acces?.acces === 'complet';
   const eglise = useEglise();
+  const [evenementsOuverts, setEvenementsOuverts] = React.useState(false);
 
   // Cacher le splash screen dès que la page est montée
   React.useEffect(() => {
@@ -71,6 +73,8 @@ const HomePage = () => {
     { id: 'evangelisation', path: '/dynamique-evangelisation', title: "Dynamique d'Évangélisation", text: "Enregistrement des activités d'évangélisation", icon: Heart, tone: 'from-rose-400 to-pink-600' },
     { id: 'ministere-stars', path: '/select-ville-stars', title: 'Ministère des STARS', text: "Suivi et bien-être des stars de l'église", icon: Star, tone: 'from-yellow-400 to-orange-500' },
     { id: 'matrice', path: '/matrice-competences', title: 'Matrice de compétence', text: "Les métiers et talents de l'église", icon: Sparkles, tone: 'from-teal-400 to-cyan-600' },
+    // Événements et planning de My Events Church (église couplée dans l'espace Hyper Admin)
+    ...(eglise.evenements ? [{ id: 'evenements', title: "Événements de l'église", text: 'Prochains événements et planning des activités', icon: CalendarDays, tone: 'from-indigo-400 to-violet-600', ouvrir: () => setEvenementsOuverts(true) }] : []),
     // Accès ville : modules uniquement ; le tableau de bord passe par « Accès Bergers d'Église » avec un compte
   ].filter((d) => !(villeAcces && !compte && d.id === 'tableau-de-bord'))
     // Modules désactivés pour cette église (espace Hyper Admin)
@@ -141,7 +145,7 @@ const HomePage = () => {
             {departments.map((d) => {
               const Icon = d.icon;
               return (
-                <button key={d.id} type="button" onClick={() => navigate(d.path)} data-testid={`dept-card-${d.id}`}
+                <button key={d.id} type="button" onClick={() => (d.ouvrir ? d.ouvrir() : navigate(d.path))} data-testid={`dept-card-${d.id}`}
                   className="group flex min-h-[190px] flex-col items-center rounded-[14px] bg-[#f4f4f8] px-3 pb-5 pt-5 text-center text-slate-900 shadow-[0_10px_30px_-10px_rgba(10,10,50,0.45)] transition duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-[0_18px_40px_-12px_rgba(10,10,50,0.55)] focus:outline-none focus-visible:ring-4 focus-visible:ring-white/50 sm:min-h-[248px] sm:px-6 sm:pt-6">
                   <span className={`flex h-14 w-14 items-center justify-center rounded-[14px] bg-gradient-to-br ${d.tone} text-white shadow-md transition-transform duration-200 group-hover:scale-105 sm:h-20 sm:w-20`}>
                     <Icon className="h-7 w-7 sm:h-10 sm:w-10" strokeWidth={2} />
@@ -167,6 +171,8 @@ const HomePage = () => {
           </a>
         </section>
       </main>
+
+      <EvenementsDialog open={evenementsOuverts} onOpenChange={setEvenementsOuverts} nomEglise={eglise.nom} />
 
       <footer className="border-t border-white/10 px-5 py-7 text-center">
         <div className="mx-auto max-w-3xl space-y-1.5">

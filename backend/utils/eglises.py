@@ -29,6 +29,7 @@ MODULES = {
     "matrice": ("Matrice de compétence", ("competences",)),
     "fideles": ("Base des fidèles", ("fideles",)),
     "emails": ("E-mails automatiques", ("mails",)),
+    "evenements": ("Événements (My Events Church)", ("evenements",)),
 }
 
 
@@ -141,4 +142,5 @@ async def resoudre_requete(request) -> tuple:
 async def info_publique(code: str) -> dict:
     fiche = await lire_eglise(code) or {}
     return {"code": code, "nom": fiche.get("nom") or (NOM_PRINCIPALE if code == PRINCIPALE else code),
-            "principale": code == PRINCIPALE, "modules_off": fiche.get("modules_off") or []}
+            "principale": code == PRINCIPALE, "modules_off": fiche.get("modules_off") or [],
+            "evenements": bool(fiche.get("mec_orgs"))}

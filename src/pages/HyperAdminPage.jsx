@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  Building2, Eye, EyeOff, KeyRound, Loader2, Lock, LogOut, Plus, Power, Search, ShieldCheck, Unlock, Users,
+  Building2, CalendarDays, Eye, EyeOff, KeyRound, Link2, Loader2, Lock, LogOut, Plus, Power, Search, ShieldCheck, Unlock, Users, X,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Switch } from '../components/ui/switch';
@@ -154,7 +154,43 @@ function ComptesEglise({ eglise, comptes, onChange }) {
   );
 }
 
-function CarteEglise({ e, modules, onMaj, onComptes, onOuvrir }) {
+function CouplageMec({ e, mec, onMaj }) {
+  const [choix, setChoix] = useState('');
+  const lies = e.mec_orgs || [];
+  const libres = (mec?.organisations || []).filter((o) => !lies.some((l) => l.id === o.id));
+  const coupler = () => {
+    const o = mec.organisations.find((x) => x.id === choix);
+    if (!o) return;
+    onMaj(e, { mec_orgs: [...lies, { id: o.id, nom: o.nom }] }, `« ${o.nom} » couplée.`); setChoix('');
+  };
+  return (
+    <div className="mt-4 border-t pt-4">
+      <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700"><CalendarDays className="h-4 w-4 text-indigo-600" />My Events Church</p>
+      {!mec?.configure && <p className="text-xs text-amber-700">Liaison non configurée (clé MEC_API_KEY absente).</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {lies.map((o) => (
+          <span key={o.id} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 py-1 pl-3 pr-1 text-sm text-indigo-800 ring-1 ring-indigo-200">
+            {o.nom || o.id}
+            <button type="button" aria-label={`Découpler ${o.nom}`} className="rounded-full p-0.5 hover:bg-indigo-100"
+              onClick={() => { if (window.confirm(`Découpler « ${o.nom} » ? Ses événements ne s'afficheront plus dans ${e.nom}.`)) onMaj(e, { mec_orgs: lies.filter((x) => x.id !== o.id) }, 'Organisation découplée.'); }}><X className="h-3.5 w-3.5" /></button>
+          </span>
+        ))}
+        {!lies.length && <span className="text-sm text-slate-500">Aucune organisation couplée : la carte « Événements » n'apparaît pas.</span>}
+      </div>
+      {mec?.configure && libres.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <select className={`${champ} max-w-xs`} value={choix} onChange={(x) => setChoix(x.target.value)} aria-label={`Organisation My Events Church pour ${e.nom}`} data-testid={`mec-choix-${e.id}`}>
+            <option value="">Choisir une organisation…</option>
+            {libres.map((o) => <option key={o.id} value={o.id}>{o.nom}{o.ville ? ` (${o.ville})` : ''}</option>)}
+          </select>
+          <Button size="sm" variant="outline" disabled={!choix} onClick={coupler} data-testid={`mec-coupler-${e.id}`}><Link2 className="mr-1.5 h-4 w-4" />Coupler</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CarteEglise({ e, modules, mec, onMaj, onComptes, onOuvrir }) {
   const off = e.modules_off || [];
   const basculer = (id, actif) => onMaj(e, { modules_off: actif ? off.filter((x) => x !== id) : [...off, id] }, actif ? 'Module activé.' : 'Module désactivé.');
   return (
@@ -198,6 +234,7 @@ function CarteEglise({ e, modules, onMaj, onComptes, onOuvrir }) {
           })}
         </div>
       </div>
+      <CouplageMec e={e} mec={mec} onMaj={onMaj} />
     </article>
   );
 }
@@ -208,6 +245,7 @@ export default function HyperAdminPage() {
   const [vue, setVue] = useState('eglises');
   const [eglises, setEglises] = useState(null);
   const [modules, setModules] = useState([]);
+  const [mec, setMec] = useState(null);
   const [comptes, setComptes] = useState([]);
   const [journal, setJournal] = useState([]);
   const [recharge, setRecharge] = useState(0);
@@ -219,6 +257,7 @@ export default function HyperAdminPage() {
     document.title = 'Hyper Admin · MyChurchApp';
     if (!connecte) return;
     appel('/modules').then(setModules).catch(() => {});
+    appel('/mec/organisations').then(setMec).catch(() => setMec({ configure: false, organisations: [] }));
     appel('/eglises').then(setEglises).catch((e) => toast.error(e.message));
     appel('/comptes').then(setComptes).catch(() => {});
     appel('/journal').then(setJournal).catch(() => {});
@@ -266,7 +305,7 @@ export default function HyperAdminPage() {
               <Button onClick={() => setCreation(true)} data-testid="nouvelle-eglise"><Plus className="mr-1.5 h-4 w-4" />Nouvelle église</Button>
             </div>
             {!eglises && <div className="h-64 animate-pulse rounded-2xl bg-white" />}
-            {eglises?.map((e) => <CarteEglise key={e.id} e={e} modules={modules} onMaj={maj} onComptes={setComptesDe} onOuvrir={ouvrir} />)}
+            {eglises?.map((e) => <CarteEglise key={e.id} e={e} modules={modules} mec={mec} onMaj={maj} onComptes={setComptesDe} onOuvrir={ouvrir} />)}
           </>
         )}
 

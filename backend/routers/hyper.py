@@ -145,6 +145,20 @@ class MajEglise(BaseModel):
     nom: Optional[str] = None
     actif: Optional[bool] = None
     modules_off: Optional[List[str]] = None
+    mec_orgs: Optional[List[dict]] = None  # organisations My Events Church couplées : [{id, nom}]
+
+
+@router.get("/hyper/mec/organisations")
+async def organisations_mec(_: dict = Depends(hyper)):
+    """Organisations de My Events Church, pour coupler une église."""
+    from routers.evenements import appel_mec, configure
+    if not configure():
+        return {"configure": False, "organisations": []}
+    d = await appel_mec("GET", "organizations")
+    liste = d if isinstance(d, list) else (d.get("organizations") or d.get("data") or [])
+    return {"configure": True, "organisations": [
+        {"id": o.get("id"), "nom": o.get("name"), "slug": o.get("slug"), "ville": o.get("city"), "statut": o.get("status")}
+        for o in liste if isinstance(o, dict) and o.get("id")]}
 
 
 @router.put("/hyper/eglises/{code}")
@@ -161,6 +175,9 @@ async def maj_eglise(code: str, m: MajEglise, _: dict = Depends(hyper)):
         maj["actif"] = m.actif
     if m.modules_off is not None:
         maj["modules_off"] = [x for x in m.modules_off if x in MODULES]
+    if m.mec_orgs is not None:
+        maj["mec_orgs"] = [{"id": str(o["id"])[:64], "nom": str(o.get("nom") or "")[:120]}
+                           for o in m.mec_orgs[:20] if isinstance(o, dict) and o.get("id")]
     async with registre():
         if fiche:
             await db.eglises.update_one({"id": code}, {"$set": maj})

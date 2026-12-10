@@ -179,6 +179,8 @@ from routers.mails import router as mails_router
 api_router.include_router(mails_router)
 from routers.hyper import router as hyper_router
 api_router.include_router(hyper_router)
+from routers.evenements import router as evenements_router
+api_router.include_router(evenements_router)
 
 app.include_router(api_router)
 
