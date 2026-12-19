@@ -20,6 +20,7 @@ const UtilisationPage = lazy(() => import('./pages/UtilisationPage'));
 const EmailsPage = lazy(() => import('./pages/EmailsPage'));
 const EvenementsAdminPage = lazy(() => import('./pages/EvenementsAdminPage'));
 const HyperAdminPage = lazy(() => import('./pages/HyperAdminPage'));
+const SitePublicPage = lazy(() => import('./pages/SitePublicPage'));
 const FidelesPage = lazy(() => import('./pages/FidelesPage'));
 const MatriceCompetencesPage = lazy(() => import('./pages/MatriceCompetencesPage'));
 const MatriceFormulairePage = lazy(() => import('./pages/MatriceFormulairePage'));
@@ -191,6 +192,8 @@ function App() {
           {/* Database Explorer - Super Admin Only */}
           <Route path="/admin/database" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Base de données"><DatabaseExplorerPage /></CompteRequis>} />
           <Route path="/hyper-admin" element={<HyperAdminPage />} />
+          <Route path="/site" element={<SitePublicPage />} />
+          <Route path="/site/expansions" element={<SitePublicPage />} />
           <Route path="/evenements-gestion" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Événements"><EvenementsAdminPage /></CompteRequis>} />
           <Route path="/emails" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="E-mails automatiques"><EmailsPage /></CompteRequis>} />
           <Route path="/utilisation" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Utilisation de l'application"><UtilisationPage /></CompteRequis>} />

@@ -8,6 +8,7 @@ import { Switch } from '../components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { openLoginSession } from '../lib/session';
 import { getRoleLabel } from '../lib/roles';
+import SiteEditeur from '../components/SiteEditeur';
 
 const API = import.meta.env.VITE_BACKEND_URL || '';
 const CLE = 'hyper_token';
@@ -290,7 +291,7 @@ export default function HyperAdminPage() {
           <button type="button" onClick={quitter} className="inline-flex h-9 items-center gap-2 rounded-md border border-white/20 px-3 text-sm hover:bg-white/10"><LogOut className="h-4 w-4" />Se déconnecter</button>
         </div>
         <nav className="mx-auto flex max-w-6xl gap-1 px-4 sm:px-6" aria-label="Sections">
-          {[['eglises', 'Églises'], ['comptes', 'Tous les comptes'], ['journal', 'Journal']].map(([id, l]) => (
+          {[['eglises', 'Églises'], ['site', 'Site public'], ['comptes', 'Tous les comptes'], ['journal', 'Journal']].map(([id, l]) => (
             <button key={id} type="button" onClick={() => setVue(id)} aria-current={vue === id ? 'page' : undefined}
               className={`rounded-t-lg px-4 py-2.5 text-sm font-medium ${vue === id ? 'bg-slate-100 text-slate-900' : 'text-white/70 hover:text-white'}`}>{l}</button>
           ))}
@@ -308,6 +309,8 @@ export default function HyperAdminPage() {
             {eglises?.map((e) => <CarteEglise key={e.id} e={e} modules={modules} mec={mec} onMaj={maj} onComptes={setComptesDe} onOuvrir={ouvrir} />)}
           </>
         )}
+
+        {vue === 'site' && <SiteEditeur appel={appel} />}
 
         {vue === 'comptes' && (
           <section className="rounded-2xl border bg-white p-4 shadow-sm">

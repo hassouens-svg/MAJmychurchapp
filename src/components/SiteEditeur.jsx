@@ -1,0 +1,277 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, LocateFixed, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { Button } from './ui/button';
+import { Switch } from './ui/switch';
+
+/** Éditeur du site public (onglet « Site public » de l'espace Hyper Admin). */
+
+const champ = 'h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15';
+const zone = 'min-h-[88px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15';
+
+/** Réduit l'image dans le navigateur (1800 px max, WebP) avant l'envoi. */
+async function preparerImage(fichier) {
+  const url = URL.createObjectURL(fichier);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+    const k = Math.min(1, 1800 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let data = c.toDataURL('image/webp', 0.84);
+    let type = 'image/webp';
+    if (!data.startsWith('data:image/webp')) { data = c.toDataURL('image/jpeg', 0.85); type = 'image/jpeg'; }
+    return { type, donnees: data.split(',')[1], nom: fichier.name };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function Champ({ label, children, aide, className = '' }) {
+  return (
+    <label className={`block space-y-1 ${className}`}>
+      <span className="text-xs font-medium text-slate-600">{label}</span>
+      {children}
+      {aide && <span className="block text-xs text-slate-500">{aide}</span>}
+    </label>
+  );
+}
+
+function ChampImage({ label, valeur, onChange, appel, format = 'aspect-video' }) {
+  const ref = useRef(null);
+  const [envoi, setEnvoi] = useState(false);
+  const choisir = async (ev) => {
+    const f = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!f) return;
+    if (!f.type.startsWith('image/')) { toast.error('Choisissez une image.'); return; }
+    setEnvoi(true);
+    try {
+      const d = await appel('/site/images', { method: 'POST', body: JSON.stringify(await preparerImage(f)) });
+      onChange(d.url);
+      toast.success('Image envoyée. Pensez à enregistrer.');
+    } catch (e) { toast.error(e.message || 'Envoi impossible.'); } finally { setEnvoi(false); }
+  };
+  return (
+    <div className="space-y-1">
+      <span className="text-xs font-medium text-slate-600">{label}</span>
+      <div className={`relative overflow-hidden rounded-lg border bg-slate-100 ${format}`}>
+        {valeur ? <img src={valeur} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-xs text-slate-500">Aucune image</span>}
+      </div>
+      <input ref={ref} type="file" accept="image/*" className="hidden" onChange={choisir} />
+      <Button type="button" variant="outline" size="sm" className="w-full" disabled={envoi} onClick={() => ref.current?.click()}>
+        <ImagePlus className="mr-1.5 h-4 w-4" />{envoi ? 'Envoi…' : 'Changer l\'image'}
+      </Button>
+    </div>
+  );
+}
+
+function Bloc({ titre, description, children }) {
+  return (
+    <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
+      <h3 className="font-semibold text-slate-900">{titre}</h3>
+      {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
+      <div className="mt-4 space-y-4">{children}</div>
+    </section>
+  );
+}
+
+function Ordre({ i, n, onMove, onSuppr }) {
+  return (
+    <div className="flex gap-1">
+      <Button type="button" variant="ghost" size="icon" disabled={i === 0} onClick={() => onMove(i, -1)} aria-label="Monter"><ArrowUp className="h-4 w-4" /></Button>
+      <Button type="button" variant="ghost" size="icon" disabled={i === n - 1} onClick={() => onMove(i, 1)} aria-label="Descendre"><ArrowDown className="h-4 w-4" /></Button>
+      <Button type="button" variant="ghost" size="icon" onClick={() => onSuppr(i)} aria-label="Supprimer" className="text-red-600 hover:text-red-700"><Trash2 className="h-4 w-4" /></Button>
+    </div>
+  );
+}
+
+async function geocoder(adresse) {
+  const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(adresse)}&limit=1&lang=fr`);
+  const d = await r.json();
+  const c = d?.features?.[0]?.geometry?.coordinates;
+  if (!c) throw new Error('Adresse introuvable. Saisissez la latitude et la longitude.');
+  return { lat: Number(c[1].toFixed(5)), lng: Number(c[0].toFixed(5)) };
+}
+
+export default function SiteEditeur({ appel }) {
+  const [c, setC] = useState(null);
+  const [modifie, setModifie] = useState(false);
+  const [enCours, setEnCours] = useState(false);
+
+  useEffect(() => { appel('/site').then((d) => setC(d.contenu)).catch((e) => toast.error(e.message)); }, [appel]);
+
+  if (!c) return <div className="h-64 animate-pulse rounded-2xl bg-white" />;
+
+  const maj = (chemin, v) => {
+    setModifie(true);
+    setC((ancien) => {
+      const n = structuredClone(ancien);
+      const cles = chemin.split('.');
+      let o = n;
+      cles.slice(0, -1).forEach((k) => { o[k] = o[k] ?? {}; o = o[k]; });
+      o[cles[cles.length - 1]] = v;
+      return n;
+    });
+  };
+  const majListe = (cle, f) => { setModifie(true); setC((a) => ({ ...a, [cle]: f([...(a[cle] || [])]) })); };
+  const deplacer = (cle) => (i, d) => majListe(cle, (l) => { [l[i], l[i + d]] = [l[i + d], l[i]]; return l; });
+  const supprimer = (cle) => (i) => { if (window.confirm('Supprimer cet élément ?')) majListe(cle, (l) => l.filter((_, j) => j !== i)); };
+  const majElem = (cle, i, k, v) => majListe(cle, (l) => { l[i] = { ...l[i], [k]: v }; return l; });
+
+  const enregistrer = async () => {
+    setEnCours(true);
+    try { const d = await appel('/site', { method: 'PUT', body: JSON.stringify({ contenu: c }) }); setC(d.contenu); setModifie(false); toast.success('Site enregistré. Il est en ligne d\'ici une minute.'); } catch (e) { toast.error(e.message); } finally { setEnCours(false); }
+  };
+  const reinitialiser = async () => {
+    if (!window.confirm('Revenir au contenu d\'origine du site ? Vos modifications de textes et d\'images seront perdues.')) return;
+    try { const d = await appel('/site/reinitialiser', { method: 'POST' }); setC(d.contenu); setModifie(false); toast.success('Contenu d\'origine rétabli.'); } catch (e) { toast.error(e.message); }
+  };
+  const localiser = async (adresse, applique) => {
+    try { applique(await geocoder(adresse)); toast.success('Position trouvée.'); } catch (e) { toast.error(e.message); }
+  };
+
+  return (
+    <div className="space-y-4 pb-24">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-600">Le site public de l'église, visible sans connexion. Modifiez les textes et les images, puis enregistrez.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild><a href="/site" target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-1.5 h-4 w-4" />Voir le site</a></Button>
+          <Button variant="outline" onClick={reinitialiser}><RotateCcw className="mr-1.5 h-4 w-4" />Contenu d'origine</Button>
+        </div>
+      </div>
+
+      <Bloc titre="Général et bandeau" description="Le nom de l'église et la grande photo en haut de la page.">
+        <div className="grid gap-4 md:grid-cols-[1fr_280px]">
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Champ label="Nom de l'église"><input className={champ} value={c.nom || ''} onChange={(e) => maj('nom', e.target.value)} /></Champ>
+              <Champ label="Nom court"><input className={champ} value={c.nom_court || ''} onChange={(e) => maj('nom_court', e.target.value)} /></Champ>
+            </div>
+            <Champ label="Titre du bandeau"><input className={champ} value={c.hero?.titre || ''} onChange={(e) => maj('hero.titre', e.target.value)} /></Champ>
+            <Champ label="Phrase sous le titre"><textarea className={zone} value={c.hero?.sous_titre || ''} onChange={(e) => maj('hero.sous_titre', e.target.value)} /></Champ>
+            <Champ label="Texte du bouton"><input className={champ} value={c.hero?.bouton || ''} onChange={(e) => maj('hero.bouton', e.target.value)} /></Champ>
+          </div>
+          <ChampImage label="Photo du bandeau" valeur={c.hero?.image} onChange={(v) => maj('hero.image', v)} appel={appel} />
+        </div>
+      </Bloc>
+
+      <Bloc titre="Bienvenue">
+        <div className="grid gap-4 md:grid-cols-[1fr_280px]">
+          <div className="space-y-4">
+            <Champ label="Titre"><input className={champ} value={c.bienvenue?.titre || ''} onChange={(e) => maj('bienvenue.titre', e.target.value)} /></Champ>
+            <Champ label="Texte"><textarea className={`${zone} min-h-[140px]`} value={c.bienvenue?.texte || ''} onChange={(e) => maj('bienvenue.texte', e.target.value)} /></Champ>
+          </div>
+          <ChampImage label="Photo" valeur={c.bienvenue?.image} onChange={(v) => maj('bienvenue.image', v)} appel={appel} />
+        </div>
+      </Bloc>
+
+      <Bloc titre="Programme de la semaine" description="Une carte par rendez-vous, avec son affiche.">
+        <Champ label="Titre de la section"><input className={champ} value={c.programme_titre || ''} onChange={(e) => maj('programme_titre', e.target.value)} /></Champ>
+        {(c.programme || []).map((p, i) => (
+          <div key={p.id || i} className="grid gap-4 rounded-xl border bg-slate-50 p-3 md:grid-cols-[1fr_180px]">
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="grid flex-1 gap-3 sm:grid-cols-[140px_1fr]">
+                  <Champ label="Jour"><input className={champ} value={p.jour || ''} onChange={(e) => majElem('programme', i, 'jour', e.target.value)} /></Champ>
+                  <Champ label="Titre"><input className={champ} value={p.titre || ''} onChange={(e) => majElem('programme', i, 'titre', e.target.value)} /></Champ>
+                </div>
+                <Ordre i={i} n={c.programme.length} onMove={deplacer('programme')} onSuppr={supprimer('programme')} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Champ label="Horaire"><input className={champ} value={p.horaire || ''} onChange={(e) => majElem('programme', i, 'horaire', e.target.value)} placeholder="ex. 19h30" /></Champ>
+                <Champ label="Lieu"><input className={champ} value={p.lieu || ''} onChange={(e) => majElem('programme', i, 'lieu', e.target.value)} /></Champ>
+              </div>
+              <Champ label="Description"><textarea className={zone} value={p.description || ''} onChange={(e) => majElem('programme', i, 'description', e.target.value)} /></Champ>
+            </div>
+            <ChampImage label="Affiche" format="aspect-[4/5]" valeur={p.affiche} onChange={(v) => majElem('programme', i, 'affiche', v)} appel={appel} />
+          </div>
+        ))}
+        <Button type="button" variant="outline" onClick={() => majListe('programme', (l) => [...l, { id: crypto.randomUUID().slice(0, 8), jour: '', titre: 'Nouveau rendez-vous' }])}><Plus className="mr-1.5 h-4 w-4" />Ajouter un rendez-vous</Button>
+      </Bloc>
+
+      <Bloc titre="Galerie photos" description="La première photo s'affiche en grand.">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {(c.galerie || []).map((g, i) => (
+            <div key={`${g}-${i}`} className="space-y-1">
+              <ChampImage label={`Photo ${i + 1}`} valeur={g} onChange={(v) => majListe('galerie', (l) => { l[i] = v; return l; })} appel={appel} format="aspect-[4/3]" />
+              <Ordre i={i} n={c.galerie.length} onMove={deplacer('galerie')} onSuppr={supprimer('galerie')} />
+            </div>
+          ))}
+        </div>
+        <Button type="button" variant="outline" onClick={() => majListe('galerie', (l) => [...l, ''])}><Plus className="mr-1.5 h-4 w-4" />Ajouter une photo</Button>
+      </Bloc>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Bloc titre="Événements (My Events Church)" description="Les 3 prochains événements publiés s'affichent si l'église est couplée.">
+          <Champ label="Titre"><input className={champ} value={c.evenements?.titre || ''} onChange={(e) => maj('evenements.titre', e.target.value)} /></Champ>
+          <Champ label="Texte"><textarea className={zone} value={c.evenements?.texte || ''} onChange={(e) => maj('evenements.texte', e.target.value)} /></Champ>
+          <Champ label="Lien"><input className={champ} value={c.evenements?.lien || ''} onChange={(e) => maj('evenements.lien', e.target.value)} /></Champ>
+        </Bloc>
+        <Bloc titre="Faire un don">
+          <Champ label="Titre"><input className={champ} value={c.don?.titre || ''} onChange={(e) => maj('don.titre', e.target.value)} /></Champ>
+          <Champ label="Texte"><textarea className={zone} value={c.don?.texte || ''} onChange={(e) => maj('don.texte', e.target.value)} /></Champ>
+          <Champ label="Lien de la page de dons"><input className={champ} value={c.don?.lien || ''} onChange={(e) => maj('don.lien', e.target.value)} /></Champ>
+        </Bloc>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Bloc titre="Contact et carte">
+          <Champ label="Adresse"><input className={champ} value={c.contact?.adresse || ''} onChange={(e) => maj('contact.adresse', e.target.value)} /></Champ>
+          <Champ label="Téléphones" aide="Séparés par une virgule."><input className={champ} value={(c.contact?.telephones || []).join(', ')} onChange={(e) => maj('contact.telephones', e.target.value.split(',').map((t) => t.trim()))} /></Champ>
+          <Champ label="E-mail"><input className={champ} type="email" value={c.contact?.email || ''} onChange={(e) => maj('contact.email', e.target.value)} /></Champ>
+          <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+            <Champ label="Latitude"><input className={champ} inputMode="decimal" value={c.contact?.lat ?? ''} onChange={(e) => maj('contact.lat', e.target.value === '' ? null : Number(e.target.value))} /></Champ>
+            <Champ label="Longitude"><input className={champ} inputMode="decimal" value={c.contact?.lng ?? ''} onChange={(e) => maj('contact.lng', e.target.value === '' ? null : Number(e.target.value))} /></Champ>
+            <Button type="button" variant="outline" onClick={() => localiser(c.contact?.adresse || '', ({ lat, lng }) => { maj('contact.lat', lat); maj('contact.lng', lng); })}><LocateFixed className="mr-1.5 h-4 w-4" />Localiser</Button>
+          </div>
+        </Bloc>
+        <Bloc titre="Réseaux sociaux" description="Laissez vide pour masquer.">
+          {[['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube']].map(([k, l]) => (
+            <Champ key={k} label={l}><input className={champ} value={c.reseaux?.[k] || ''} onChange={(e) => maj(`reseaux.${k}`, e.target.value)} placeholder="https://…" /></Champ>
+          ))}
+        </Bloc>
+      </div>
+
+      <Bloc titre="Nos expansions" description="Les églises extensions, affichées en liste avec la carte.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Champ label="Titre de la page"><input className={champ} value={c.expansions_titre || ''} onChange={(e) => maj('expansions_titre', e.target.value)} /></Champ>
+          <Champ label="Texte d'introduction"><input className={champ} value={c.expansions_texte || ''} onChange={(e) => maj('expansions_texte', e.target.value)} /></Champ>
+        </div>
+        {(c.expansions || []).map((e, i) => (
+          <div key={e.id || i} className="grid gap-4 rounded-xl border bg-slate-50 p-3 md:grid-cols-[1fr_200px]">
+            <div className="space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="grid flex-1 gap-3 sm:grid-cols-[1fr_180px]">
+                  <Champ label="Nom de l'église"><input className={champ} value={e.nom || ''} onChange={(ev) => majElem('expansions', i, 'nom', ev.target.value)} /></Champ>
+                  <Champ label="Ville"><input className={champ} value={e.ville || ''} onChange={(ev) => majElem('expansions', i, 'ville', ev.target.value)} /></Champ>
+                </div>
+                <Ordre i={i} n={c.expansions.length} onMove={deplacer('expansions')} onSuppr={supprimer('expansions')} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Champ label="Téléphone à contacter"><input className={champ} value={e.telephone || ''} onChange={(ev) => majElem('expansions', i, 'telephone', ev.target.value)} /></Champ>
+                <Champ label="Responsable"><input className={champ} value={e.responsable || ''} onChange={(ev) => majElem('expansions', i, 'responsable', ev.target.value)} /></Champ>
+              </div>
+              <Champ label="Horaires"><input className={champ} value={e.horaires || ''} onChange={(ev) => majElem('expansions', i, 'horaires', ev.target.value)} placeholder="ex. Culte le dimanche à 10h" /></Champ>
+              <Champ label="Description"><textarea className={zone} value={e.description || ''} onChange={(ev) => majElem('expansions', i, 'description', ev.target.value)} /></Champ>
+              <Champ label="Adresse"><input className={champ} value={e.adresse || ''} onChange={(ev) => majElem('expansions', i, 'adresse', ev.target.value)} /></Champ>
+              <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                <Champ label="Latitude"><input className={champ} inputMode="decimal" value={e.lat ?? ''} onChange={(ev) => majElem('expansions', i, 'lat', ev.target.value === '' ? null : Number(ev.target.value))} /></Champ>
+                <Champ label="Longitude"><input className={champ} inputMode="decimal" value={e.lng ?? ''} onChange={(ev) => majElem('expansions', i, 'lng', ev.target.value === '' ? null : Number(ev.target.value))} /></Champ>
+                <Button type="button" variant="outline" onClick={() => localiser(`${e.adresse || ''} ${e.ville || ''}`.trim(), ({ lat, lng }) => majListe('expansions', (l) => { l[i] = { ...l[i], lat, lng }; return l; }))}><LocateFixed className="mr-1.5 h-4 w-4" />Localiser</Button>
+              </div>
+              <label className="flex items-center gap-2 text-sm"><Switch checked={e.actif !== false} onCheckedChange={(v) => majElem('expansions', i, 'actif', v)} />Visible sur le site</label>
+            </div>
+            <ChampImage label="Affiche" format="aspect-[4/5]" valeur={e.affiche} onChange={(v) => majElem('expansions', i, 'affiche', v)} appel={appel} />
+          </div>
+        ))}
+        <Button type="button" variant="outline" onClick={() => majListe('expansions', (l) => [...l, { id: crypto.randomUUID().replace(/-/g, '').slice(0, 12), nom: 'Impact Centre Chrétien ', ville: '', actif: true }])}><Plus className="mr-1.5 h-4 w-4" />Ajouter une expansion</Button>
+      </Bloc>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <p className="text-sm text-slate-600">{modifie ? 'Modifications non enregistrées.' : 'Tout est enregistré.'}</p>
+          <Button onClick={enregistrer} disabled={!modifie || enCours} data-testid="site-enregistrer"><Save className="mr-1.5 h-4 w-4" />{enCours ? 'Enregistrement…' : 'Enregistrer'}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
