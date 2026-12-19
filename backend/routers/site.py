@@ -28,9 +28,116 @@ DEFAUT: Dict[str, Any] = {
     "nom_court": "ICC Dijon",
     "hero": {
         "image": "/site/hero.webp",
+        "images": ["/site/hero.webp", "/site/predication.webp", "/site/assemblee.webp"],
+        "intervalle": 5,
         "titre": "Impact Centre Chrétien Dijon",
         "sous_titre": "Construisons des générations de disciples qui influencent positivement leur environnement.",
         "bouton": "Nous rejoindre dimanche",
+    },
+    "direct": {
+        "actif": True,
+        "libelle": "ICC Dijon TV",
+        "lien": "https://www.youtube.com/results?search_query=ICC+Dijon+TV",
+        "duree_minutes": 120,
+        "creneaux": [{"jour": "dimanche", "heure": "09:00"}, {"jour": "mardi", "heure": "19:30"}],
+    },
+    "leaders": [
+        {"id": "castanou", "groupe": "Nos pères spirituels", "role": "Père fondateur des églises Impact Centre Chrétien",
+         "noms": "Apôtre Yvan & Pasteure Modestine CASTANOU", "image": "/site/peres.webp",
+         "description": (
+             "Yvan Castanou est le Père fondateur des églises « Impact Centre Chrétien » implantées dans le monde, "
+             "à travers lesquelles le Saint-Esprit transforme une multitude d'hommes et de femmes en de véritables "
+             "adorateurs (disciples). Après un premier cursus biblique en Angleterre, il a suivi l'Institut Biblique "
+             "de Paris et l'Académie des Hautes Études Théologiques et Pastorales.")},
+        {"id": "hamy", "groupe": "Nos bergers en BFC", "role": "Bergers d'Impact Centre Chrétien en Bourgogne-Franche-Comté",
+         "noms": "Pasteurs Narcisse & Nathalie HAMY", "image": "/site/bergers.webp",
+         "description": (
+             "Les pasteurs Narcisse et Nathalie Hamy prennent soin des églises Impact Centre Chrétien de "
+             "Bourgogne-Franche-Comté. Leur désir : que chacun trouve une famille, grandisse dans la foi "
+             "et serve Dieu avec ses dons.")},
+    ],
+    "vision": {
+        "sur": "Notre vision",
+        "titre": "La vision d'ICC Dijon",
+        "texte": "Construire des générations de disciples qui influencent positivement leur environnement.",
+        "image": "",
+        "points": [
+            {"titre": "Adorer", "texte": "Rencontrer Dieu et le célébrer, chaque semaine, ensemble."},
+            {"titre": "Grandir", "texte": "Devenir des disciples enracinés dans la Parole."},
+            {"titre": "Servir", "texte": "Mettre nos dons au service de l'Église et de la ville."},
+            {"titre": "Impacter", "texte": "Porter l'Évangile et l'amour de Christ autour de nous."},
+        ],
+    },
+    "pages": {
+        "fdd": {
+            "titre": "Familles de disciples", "sur": "Personne ne reste seul",
+            "accroche": "Une écoute, une aide, une famille. Ici, personne ne traverse les difficultés seul.",
+            "texte": (
+                "Une famille de disciples, c'est un petit groupe de frères et sœurs qui marchent ensemble. "
+                "On s'écoute, on prie les uns pour les autres, on s'entraide et on grandit dans la foi. "
+                "Quelle que soit votre situation, quelqu'un est là pour vous."),
+            "image": "/site/assemblee.webp", "noir_blanc": True,
+            "chiffre": "5", "chiffre_libelle": "familles de disciples à ICC Dijon",
+            "points": [
+                {"titre": "On vous écoute", "texte": "Vous voulez parler à quelqu'un ? Une personne de confiance prend le temps de vous écouter."},
+                {"titre": "On vous aide", "texte": "Solitude, difficultés, questions : on cherche des solutions avec vous."},
+                {"titre": "On prie avec vous", "texte": "Vos sujets de prière sont portés par toute une famille."},
+                {"titre": "On grandit ensemble", "texte": "Découvrir la Bible et avancer pas à pas, à votre rythme."},
+            ],
+            "cta_titre": "Voulez-vous rejoindre une famille de disciples ?",
+            "cta_texte": "Appelez-nous ou envoyez un message : nous vous mettons en relation avec une famille près de chez vous.",
+            "telephone": "+33 6 50 60 71 33",
+        },
+        "fi": {
+            "titre": "Familles d'Impact", "sur": "Chaque jeudi, près de chez vous",
+            "accroche": "Des maisons ouvertes dans toute la ville pour partager, prier et s'entraider.",
+            "texte": (
+                "Une Famille d'Impact (FI), c'est une rencontre chaque semaine chez une famille d'accueil, "
+                "dans votre quartier. On y vit des moments de partage, de communion fraternelle, d'édification "
+                "et de soutien. Chacun y a sa place, que vous soyez à l'église depuis longtemps ou non."),
+            "image": "/site/louange.webp", "noir_blanc": False,
+            "chiffre": "", "chiffre_libelle": "",
+            "points": [
+                {"titre": "Près de chez vous", "texte": "Des FI dans plusieurs quartiers : trouvez la plus proche sur la carte."},
+                {"titre": "Chaque jeudi", "texte": "Rendez-vous à partir de 19h30, chez nos familles d'accueil."},
+                {"titre": "Une vraie famille", "texte": "Partage de la Parole, prière, témoignages et amitié."},
+            ],
+            "cta_titre": "Envie de rejoindre une Famille d'Impact ?",
+            "cta_texte": "Contactez-nous, nous vous orientons vers la FI la plus proche de chez vous.",
+            "telephone": "+33 6 50 60 71 33",
+        },
+        "stars": {
+            "titre": "STARS", "sur": "Servir Dieu avec ses talents",
+            "accroche": "Une STAR, c'est un serviteur qui travaille activement pour le Royaume de Dieu.",
+            "texte": (
+                "À ICC Dijon, les STARS sont les bénévoles qui font vivre l'église : chacun met ses dons et son "
+                "temps au service de Dieu et des autres. Accueil, louange, médias, enfants… il y a une place pour vous."),
+            "image": "/site/predication.webp", "noir_blanc": False,
+            "chiffre": "", "chiffre_libelle": "",
+            "points": [
+                {"titre": "Accueil", "texte": "Recevoir chaque personne avec le sourire dès son arrivée."},
+                {"titre": "Louange", "texte": "Chanter et jouer pour conduire l'église dans l'adoration."},
+                {"titre": "Médias", "texte": "Son, image, réseaux sociaux et directs."},
+                {"titre": "Enfants", "texte": "Enseigner et prendre soin des plus jeunes."},
+                {"titre": "Intercession", "texte": "Porter l'église et la ville dans la prière."},
+                {"titre": "Évangélisation", "texte": "Aller vers les autres pour partager la bonne nouvelle."},
+            ],
+            "cta_titre": "Voulez-vous devenir STAR ?",
+            "cta_texte": "Contactez-nous pour découvrir le département qui vous correspond.",
+            "telephone": "+33 6 50 60 71 33",
+        },
+    },
+    "formations": {
+        "titre": "Nos formations",
+        "texte": "Notre désir : vous accompagner dans votre parcours pour faire de vous de véritables disciples de Christ.",
+        "liste": [
+            {"id": "pcnc", "sigle": "PCNC", "nom": "Parcours de croissance des nouvelles créations",
+             "description": "Les bases de la vie chrétienne pour bien démarrer et grandir dans la foi.",
+             "logo": "", "lien": "", "statut": "disponible"},
+            {"id": "acb", "sigle": "ACB", "nom": "Au cœur de la Bible",
+             "description": "Plonger au cœur des Écritures pour mieux connaître Dieu.",
+             "logo": "", "lien": "", "statut": "bientot"},
+        ],
     },
     "bienvenue": {
         "titre": "Une église, une famille",
@@ -84,7 +191,7 @@ DEFAUT: Dict[str, Any] = {
         "youtube": "",
         "tiktok": "",
     },
-    "expansions_titre": "Nos expansions",
+    "expansions_titre": "Nos extensions",
     "expansions_texte": "Une famille, plusieurs adresses : retrouvez l'église la plus proche de chez vous.",
     "expansions": [
         {"id": "besancon", "nom": "Impact Centre Chrétien Besançon", "ville": "Besançon", "adresse": "Besançon",
@@ -133,6 +240,24 @@ async def image(iid: str):
         content=base64.b64decode(doc["donnees"]), media_type=doc["type"],
         headers={"Cache-Control": "public, max-age=31536000, immutable"},
     )
+
+
+@router.get("/site/fi")
+async def familles_impact(response: Response):
+    """Familles d'Impact pour la carte du site : position arrondie (~1 km), jamais l'adresse ni les pilotes."""
+    response.headers["Cache-Control"] = "public, max-age=300, s-maxage=300"
+    fis = await db.familles_impact.find({"latitude": {"$exists": True, "$ne": None}}, {"_id": 0}).to_list(length=None)
+    sortie = []
+    for fi in fis:
+        try:
+            lat, lng = round(float(fi["latitude"]), 2), round(float(fi["longitude"]), 2)
+        except (KeyError, TypeError, ValueError):
+            continue
+        sortie.append({
+            "id": fi.get("id"), "nom": fi.get("nom") or "Famille d'Impact", "ville": fi.get("ville") or "",
+            "horaires": fi.get("horaires") or "", "tranche_age": fi.get("tranche_age") or "", "lat": lat, "lng": lng,
+        })
+    return {"familles": sortie}
 
 
 # --- Hyper Admin -------------------------------------------------------------------------------

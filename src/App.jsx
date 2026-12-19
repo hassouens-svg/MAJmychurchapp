@@ -193,7 +193,7 @@ function App() {
           <Route path="/admin/database" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Base de données"><DatabaseExplorerPage /></CompteRequis>} />
           <Route path="/hyper-admin" element={<HyperAdminPage />} />
           <Route path="/site" element={<SitePublicPage />} />
-          <Route path="/site/expansions" element={<SitePublicPage />} />
+          <Route path="/site/*" element={<SitePublicPage />} />
           <Route path="/evenements-gestion" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Événements"><EvenementsAdminPage /></CompteRequis>} />
           <Route path="/emails" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="E-mails automatiques"><EmailsPage /></CompteRequis>} />
           <Route path="/utilisation" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Utilisation de l'application"><UtilisationPage /></CompteRequis>} />

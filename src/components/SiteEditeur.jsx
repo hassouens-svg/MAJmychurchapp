@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, LocateFixed, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, ExternalLink, ImagePlus, LocateFixed, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
 import { Button } from './ui/button';
 import { Switch } from './ui/switch';
 
@@ -92,6 +93,68 @@ async function geocoder(adresse) {
   return { lat: Number(c[1].toFixed(5)), lng: Number(c[0].toFixed(5)) };
 }
 
+/** Liste d'éléments modifiables (ajout, suppression, ordre). */
+function ListeEditeur({ items, onChange, champs, nouveau, ajouter, appel, image }) {
+  const l = items || [];
+  const maj = (i, k, v) => onChange(l.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const deplacer = (i, d) => { const n = [...l]; [n[i], n[i + d]] = [n[i + d], n[i]]; onChange(n); };
+  const suppr = (i) => { if (window.confirm('Supprimer cet élément ?')) onChange(l.filter((_, j) => j !== i)); };
+  return (
+    <div className="space-y-3">
+      {l.map((x, i) => (
+        <div key={x.id || i} className={`grid gap-4 rounded-xl border bg-slate-50 p-3 ${image ? 'md:grid-cols-[1fr_200px]' : ''}`}>
+          <div className="space-y-3">
+            <div className="flex items-start gap-2">
+              <div className="grid flex-1 gap-3 sm:grid-cols-2">
+                {champs.filter((f) => f.type !== 'zone').map((f) => (
+                  <Champ key={f.k} label={f.label} className={f.large ? 'sm:col-span-2' : ''}>
+                    {f.options ? (
+                      <select className={champ} value={x[f.k] ?? ''} onChange={(e) => maj(i, f.k, e.target.value)}>
+                        {f.options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                      </select>
+                    ) : <input className={champ} type={f.type || 'text'} value={x[f.k] ?? ''} placeholder={f.placeholder} onChange={(e) => maj(i, f.k, e.target.value)} />}
+                  </Champ>
+                ))}
+              </div>
+              <Ordre i={i} n={l.length} onMove={deplacer} onSuppr={suppr} />
+            </div>
+            {champs.filter((f) => f.type === 'zone').map((f) => (
+              <Champ key={f.k} label={f.label}><textarea className={`${zone} ${f.haut ? 'min-h-[140px]' : ''}`} value={x[f.k] ?? ''} onChange={(e) => maj(i, f.k, e.target.value)} /></Champ>
+            ))}
+          </div>
+          {image && <ChampImage label={image.label} format={image.format || 'aspect-[4/5]'} valeur={x[image.k]} onChange={(v) => maj(i, image.k, v)} appel={appel} />}
+        </div>
+      ))}
+      <Button type="button" variant="outline" onClick={() => onChange([...l, { id: crypto.randomUUID().replace(/-/g, '').slice(0, 12), ...nouveau }])}><Plus className="mr-1.5 h-4 w-4" />{ajouter}</Button>
+    </div>
+  );
+}
+
+function CodeQR({ chemin, nom }) {
+  const url = `${window.location.origin}${chemin}`;
+  const id = `qr-${nom}`;
+  const telecharger = () => {
+    const c = document.getElementById(id);
+    if (!c) return;
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = `qr-${nom}.png`;
+    a.click();
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-white p-3">
+      <QRCodeCanvas id={id} value={url} size={512} marginSize={2} fgColor="#1d0b1f" style={{ width: 96, height: 96 }} />
+      <div className="min-w-0 space-y-2">
+        <p className="text-sm font-medium text-slate-900">QR code de la page</p>
+        <p className="break-all text-xs text-slate-500">{url}</p>
+        <Button type="button" variant="outline" size="sm" onClick={telecharger}><Download className="mr-1.5 h-4 w-4" />Télécharger le QR code</Button>
+      </div>
+    </div>
+  );
+}
+
+const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'].map((j) => [j, j[0].toUpperCase() + j.slice(1)]);
+
 export default function SiteEditeur({ appel }) {
   const [c, setC] = useState(null);
   const [modifie, setModifie] = useState(false);
@@ -116,6 +179,8 @@ export default function SiteEditeur({ appel }) {
   const deplacer = (cle) => (i, d) => majListe(cle, (l) => { [l[i], l[i + d]] = [l[i + d], l[i]]; return l; });
   const supprimer = (cle) => (i) => { if (window.confirm('Supprimer cet élément ?')) majListe(cle, (l) => l.filter((_, j) => j !== i)); };
   const majElem = (cle, i, k, v) => majListe(cle, (l) => { l[i] = { ...l[i], [k]: v }; return l; });
+
+  const majPage = (cle) => (k, v) => maj(`pages.${cle}.${k}`, v);
 
   const enregistrer = async () => {
     setEnCours(true);
@@ -150,8 +215,104 @@ export default function SiteEditeur({ appel }) {
             <Champ label="Phrase sous le titre"><textarea className={zone} value={c.hero?.sous_titre || ''} onChange={(e) => maj('hero.sous_titre', e.target.value)} /></Champ>
             <Champ label="Texte du bouton"><input className={champ} value={c.hero?.bouton || ''} onChange={(e) => maj('hero.bouton', e.target.value)} /></Champ>
           </div>
-          <ChampImage label="Photo du bandeau" valeur={c.hero?.image} onChange={(v) => maj('hero.image', v)} appel={appel} />
+          <div className="space-y-4">
+            <Champ label="Changement de photo (secondes)"><input className={champ} type="number" min={3} max={20} value={c.hero?.intervalle ?? 5} onChange={(e) => maj('hero.intervalle', Number(e.target.value) || 5)} /></Champ>
+          </div>
         </div>
+        <div>
+          <p className="mb-2 text-xs font-medium text-slate-600">Photos du carrousel</p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {(c.hero?.images || []).map((g, i, l) => (
+              <div key={`${g}-${i}`} className="space-y-1">
+                <ChampImage label={`Photo ${i + 1}`} valeur={g} appel={appel} onChange={(v) => maj('hero.images', l.map((x, j) => (j === i ? v : x)))} />
+                <Ordre i={i} n={l.length} onMove={(a, d) => { const n = [...l]; [n[a], n[a + d]] = [n[a + d], n[a]]; maj('hero.images', n); }}
+                  onSuppr={(a) => { if (window.confirm('Retirer cette photo ?')) maj('hero.images', l.filter((_, j) => j !== a)); }} />
+              </div>
+            ))}
+          </div>
+          <Button type="button" variant="outline" className="mt-3" onClick={() => maj('hero.images', [...(c.hero?.images || []), ''])}><Plus className="mr-1.5 h-4 w-4" />Ajouter une photo</Button>
+        </div>
+      </Bloc>
+
+      <Bloc titre="Prochain direct" description="Le décompte affiché tout en haut du site. Pendant le direct, il devient « En direct » avec le lien.">
+        <label className="flex items-center gap-2 text-sm"><Switch checked={c.direct?.actif !== false} onCheckedChange={(v) => maj('direct.actif', v)} />Afficher le décompte</label>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Champ label="Nom de la chaîne"><input className={champ} value={c.direct?.libelle || ''} onChange={(e) => maj('direct.libelle', e.target.value)} /></Champ>
+          <Champ label="Lien de la chaîne YouTube" className="sm:col-span-2" aide="Par exemple https://www.youtube.com/@votrechaine/live"><input className={champ} value={c.direct?.lien || ''} onChange={(e) => maj('direct.lien', e.target.value)} /></Champ>
+          <Champ label="Durée d'un direct (minutes)"><input className={champ} type="number" min={15} value={c.direct?.duree_minutes ?? 120} onChange={(e) => maj('direct.duree_minutes', Number(e.target.value) || 120)} /></Champ>
+        </div>
+        <ListeEditeur items={c.direct?.creneaux} onChange={(v) => maj('direct.creneaux', v)} ajouter="Ajouter un créneau" nouveau={{ jour: 'dimanche', heure: '09:00' }}
+          champs={[{ k: 'jour', label: 'Jour', options: JOURS }, { k: 'heure', label: 'Heure (Paris)', type: 'time' }]} />
+      </Bloc>
+
+      <Bloc titre="Pères spirituels et bergers" description="Photo et description, en alternance gauche-droite. Le « groupe » sert de titre de section.">
+        <ListeEditeur items={c.leaders} onChange={(v) => maj('leaders', v)} appel={appel} ajouter="Ajouter un couple" image={{ k: 'image', label: 'Photo' }}
+          nouveau={{ groupe: 'Nos bergers en BFC', noms: '', role: '', description: '', image: '' }}
+          champs={[{ k: 'groupe', label: 'Groupe (titre de section)' }, { k: 'noms', label: 'Noms' }, { k: 'role', label: 'Rôle', large: true }, { k: 'description', label: 'Description', type: 'zone', haut: true }]} />
+      </Bloc>
+
+      <Bloc titre="Vision" description="Ajoutez une image si votre vision est sous forme d'affiche.">
+        <div className="grid gap-4 md:grid-cols-[1fr_280px]">
+          <div className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Champ label="Petit titre"><input className={champ} value={c.vision?.sur || ''} onChange={(e) => maj('vision.sur', e.target.value)} /></Champ>
+              <Champ label="Titre"><input className={champ} value={c.vision?.titre || ''} onChange={(e) => maj('vision.titre', e.target.value)} /></Champ>
+            </div>
+            <Champ label="La vision"><textarea className={`${zone} min-h-[120px]`} value={c.vision?.texte || ''} onChange={(e) => maj('vision.texte', e.target.value)} /></Champ>
+          </div>
+          <div className="space-y-2">
+            <ChampImage label="Image de la vision (facultative)" format="aspect-[4/3]" valeur={c.vision?.image} onChange={(v) => maj('vision.image', v)} appel={appel} />
+            {c.vision?.image && <Button type="button" variant="ghost" size="sm" className="w-full text-red-600" onClick={() => maj('vision.image', '')}>Retirer l'image</Button>}
+          </div>
+        </div>
+        <ListeEditeur items={c.vision?.points} onChange={(v) => maj('vision.points', v)} ajouter="Ajouter un point" nouveau={{ titre: '', texte: '' }}
+          champs={[{ k: 'titre', label: 'Titre', large: true }, { k: 'texte', label: 'Texte', type: 'zone' }]} />
+      </Bloc>
+
+      {[['fdd', 'Page Familles de disciples', '/site/familles-de-disciples'], ['fi', "Page Familles d'Impact", '/site/familles-impact'], ['stars', 'Page STARS', '/site/stars']].map(([cle, titre, chemin]) => {
+        const p = c.pages?.[cle] || {};
+        const m = majPage(cle);
+        return (
+          <Bloc key={cle} titre={titre} description={cle === 'fi' ? 'La carte des FI est tirée de l\'application (position approximative, sans adresse).' : undefined}>
+            <CodeQR chemin={chemin} nom={cle} />
+            <div className="grid gap-4 md:grid-cols-[1fr_280px]">
+              <div className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Champ label="Titre"><input className={champ} value={p.titre || ''} onChange={(e) => m('titre', e.target.value)} /></Champ>
+                  <Champ label="Petit titre"><input className={champ} value={p.sur || ''} onChange={(e) => m('sur', e.target.value)} /></Champ>
+                </div>
+                <Champ label="Accroche"><textarea className={zone} value={p.accroche || ''} onChange={(e) => m('accroche', e.target.value)} /></Champ>
+                <Champ label="Présentation"><textarea className={`${zone} min-h-[140px]`} value={p.texte || ''} onChange={(e) => m('texte', e.target.value)} /></Champ>
+                <div className="grid gap-4 sm:grid-cols-[120px_1fr]">
+                  <Champ label="Chiffre clé"><input className={champ} value={p.chiffre || ''} onChange={(e) => m('chiffre', e.target.value)} placeholder="ex. 5" /></Champ>
+                  <Champ label="Libellé du chiffre"><input className={champ} value={p.chiffre_libelle || ''} onChange={(e) => m('chiffre_libelle', e.target.value)} /></Champ>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <ChampImage label="Photo du bandeau" valeur={p.image} onChange={(v) => m('image', v)} appel={appel} />
+                <label className="flex items-center gap-2 text-sm"><Switch checked={!!p.noir_blanc} onCheckedChange={(v) => m('noir_blanc', v)} />Photo en noir et blanc</label>
+              </div>
+            </div>
+            <ListeEditeur items={p.points} onChange={(v) => m('points', v)} ajouter="Ajouter un point" nouveau={{ titre: '', texte: '' }}
+              champs={[{ k: 'titre', label: 'Titre', large: true }, { k: 'texte', label: 'Texte', type: 'zone' }]} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Champ label="Appel à l'action : titre"><input className={champ} value={p.cta_titre || ''} onChange={(e) => m('cta_titre', e.target.value)} /></Champ>
+              <Champ label="Numéro à contacter"><input className={champ} value={p.telephone || ''} onChange={(e) => m('telephone', e.target.value)} /></Champ>
+              <Champ label="Appel à l'action : texte" className="sm:col-span-2"><textarea className={zone} value={p.cta_texte || ''} onChange={(e) => m('cta_texte', e.target.value)} /></Champ>
+            </div>
+          </Bloc>
+        );
+      })}
+
+      <Bloc titre="Nos formations" description="Une carte par formation. Sans lien, la carte s'affiche sans redirection.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Champ label="Titre"><input className={champ} value={c.formations?.titre || ''} onChange={(e) => maj('formations.titre', e.target.value)} /></Champ>
+          <Champ label="Texte"><input className={champ} value={c.formations?.texte || ''} onChange={(e) => maj('formations.texte', e.target.value)} /></Champ>
+        </div>
+        <ListeEditeur items={c.formations?.liste} onChange={(v) => maj('formations.liste', v)} appel={appel} ajouter="Ajouter une formation"
+          image={{ k: 'logo', label: 'Logo', format: 'aspect-square' }} nouveau={{ sigle: '', nom: '', description: '', lien: '', statut: 'disponible', logo: '' }}
+          champs={[{ k: 'sigle', label: 'Sigle' }, { k: 'statut', label: 'Statut', options: [['disponible', 'Disponible'], ['bientot', 'À venir']] },
+            { k: 'nom', label: 'Nom complet', large: true }, { k: 'lien', label: 'Lien (page d\'inscription)', large: true, placeholder: 'https://…' }, { k: 'description', label: 'Description', type: 'zone' }]} />
       </Bloc>
 
       <Bloc titre="Bienvenue">
@@ -231,7 +392,7 @@ export default function SiteEditeur({ appel }) {
         </Bloc>
       </div>
 
-      <Bloc titre="Nos expansions" description="Les églises extensions, affichées en liste avec la carte.">
+      <Bloc titre="Nos extensions" description="Les églises extensions, affichées en liste avec la carte.">
         <div className="grid gap-4 sm:grid-cols-2">
           <Champ label="Titre de la page"><input className={champ} value={c.expansions_titre || ''} onChange={(e) => maj('expansions_titre', e.target.value)} /></Champ>
           <Champ label="Texte d'introduction"><input className={champ} value={c.expansions_texte || ''} onChange={(e) => maj('expansions_texte', e.target.value)} /></Champ>
