@@ -8,6 +8,7 @@ import { X } from 'lucide-react';
 export const API = import.meta.env.VITE_BACKEND_URL || '';
 export const PRUNE = '#56195b';
 export const POLICE = "'Golos Text', system-ui, -apple-system, 'Segoe UI', sans-serif";
+export const SERIF = "'Playfair Display', Georgia, 'Times New Roman', serif";
 
 export const telLien = (t) => `tel:${(t || '').replace(/[^\d+]/g, '')}`;
 export const waLien = (t) => `https://wa.me/${(t || '').replace(/[^\d]/g, '')}`;
@@ -20,7 +21,7 @@ export function chargerPolice() {
   const l = document.createElement('link');
   l.id = 'police-golos';
   l.rel = 'stylesheet';
-  l.href = 'https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&display=swap';
+  l.href = 'https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@1,400;1,500&display=swap';
   document.head.appendChild(l);
 }
 
@@ -275,8 +276,28 @@ export const STYLES = `
 .sp-anneau span{display:block;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:1.5px solid rgba(86,25,91,.55);transition:width .3s,height .3s,margin .3s,background-color .3s,border-color .3s}
 .sp-anneau.sp-anneau-grand span{width:70px;height:70px;margin:-35px 0 0 -35px;background:rgba(86,25,91,.10);border-color:rgba(86,25,91,.25)}
 .sp-zoom-img{transition:transform 1.1s cubic-bezier(.2,.7,.2,1)}.group:hover .sp-zoom-img{transform:scale(1.06)}
+@keyframes sp-lettre{from{opacity:0;transform:translateY(.45em) rotate(4deg);filter:blur(8px)}to{opacity:1;transform:none;filter:blur(0)}}
+.sp-lettre{display:inline-block;animation:sp-lettre .9s cubic-bezier(.2,.7,.2,1) both}
+@keyframes sp-morph{0%,100%{border-radius:42% 58% 63% 37% / 41% 44% 56% 59%}33%{border-radius:58% 42% 38% 62% / 55% 38% 62% 45%}66%{border-radius:38% 62% 52% 48% / 62% 56% 44% 38%}}
+.sp-morph{border-radius:42% 58% 63% 37% / 41% 44% 56% 59%;animation:sp-morph 14s ease-in-out infinite;transition:border-radius .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+.sp-morph-cadre:hover .sp-morph{animation:none;border-radius:32px}
+.sp-reveal.sp-de-zoom .sp-morph{clip-path:circle(0% at 50% 50%);transition:clip-path 1.4s cubic-bezier(.7,0,.2,1),border-radius .9s}
+.sp-reveal.sp-de-zoom.sp-vu .sp-morph{clip-path:circle(100% at 50% 50%)}
+.sp-de-flou{transform:scale(.92);filter:blur(14px)}.sp-reveal.sp-de-flou{transition:opacity 1.2s ease,transform 1.4s cubic-bezier(.2,.7,.2,1),filter 1.2s ease}.sp-reveal.sp-de-flou.sp-vu{filter:none}
+.sp-fondu-bords{-webkit-mask-image:radial-gradient(ellipse 78% 82% at 50% 45%,#000 58%,transparent 100%);mask-image:radial-gradient(ellipse 78% 82% at 50% 45%,#000 58%,transparent 100%)}
+.sp-fondu-doux{-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 48%,transparent 71%);mask-image:radial-gradient(circle at 50% 50%,#000 48%,transparent 71%)}
+.sp-halo-2{animation-duration:11s!important;animation-direction:normal!important}
+.sp-morph-halo{border-radius:50%;filter:blur(40px);animation:sp-morph 18s ease-in-out infinite reverse;transition:opacity .6s,transform .9s}
+.sp-morph-cadre:hover .sp-morph-halo{transform:scale(1.08)}
+@keyframes sp-flotte{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-16px) rotate(-1.2deg)}}
+.sp-flotte{animation:sp-flotte 7s ease-in-out infinite}
+.sp-parallaxe{transform:translate(var(--mx,0px),var(--my,0px));transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+@keyframes sp-tourne{to{transform:rotate(360deg)}}
+.sp-anneau-vision{border:1.5px dashed rgba(86,25,91,.22);animation:sp-tourne 60s linear infinite}
 @media (prefers-reduced-motion: reduce){
-  .sp-reveal,.sp-masque{opacity:1!important;transform:none!important;clip-path:none!important;transition:none!important}
+  .sp-lettre,.sp-morph,.sp-morph-halo,.sp-flotte,.sp-anneau-vision{animation:none!important}
+  .sp-reveal.sp-de-zoom .sp-morph{clip-path:none!important}
+  .sp-reveal,.sp-masque{opacity:1!important;transform:none!important;clip-path:none!important;filter:none!important;transition:none!important}
   .sp-slide.sp-actif img,.sp-defile,.sp-monte,.sp-barre,.sp-pulse{animation:none!important}
   .sp-menu{transition:none}.sp-menu .sp-lien{transition:none}
 }

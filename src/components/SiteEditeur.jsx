@@ -247,8 +247,8 @@ export default function SiteEditeur({ appel }) {
 
       <Bloc titre="Pères spirituels et bergers" description="Photo et description, en alternance gauche-droite. Le « groupe » sert de titre de section.">
         <ListeEditeur items={c.leaders} onChange={(v) => maj('leaders', v)} appel={appel} ajouter="Ajouter un couple" image={{ k: 'image', label: 'Photo' }}
-          nouveau={{ groupe: 'Nos bergers en BFC', noms: '', role: '', description: '', image: '' }}
-          champs={[{ k: 'groupe', label: 'Groupe (titre de section)' }, { k: 'noms', label: 'Noms' }, { k: 'role', label: 'Rôle', large: true }, { k: 'description', label: 'Description', type: 'zone', haut: true }]} />
+          nouveau={{ groupe: 'Nos bergers en BFC', noms: '', role: '', fond: 'clair', description: '', image: '' }}
+          champs={[{ k: 'groupe', label: 'Groupe (titre de section)' }, { k: 'noms', label: 'Noms' }, { k: 'role', label: 'Rôle' }, { k: 'fond', label: 'Fond', options: [['clair', 'Clair'], ['sombre', 'Sombre (photo sur fond noir)']] }, { k: 'description', label: 'Description', type: 'zone', haut: true }]} />
       </Bloc>
 
       <Bloc titre="Vision" description="Ajoutez une image si votre vision est sous forme d'affiche.">
@@ -259,6 +259,7 @@ export default function SiteEditeur({ appel }) {
               <Champ label="Titre"><input className={champ} value={c.vision?.titre || ''} onChange={(e) => maj('vision.titre', e.target.value)} /></Champ>
             </div>
             <Champ label="La vision"><textarea className={`${zone} min-h-[120px]`} value={c.vision?.texte || ''} onChange={(e) => maj('vision.texte', e.target.value)} /></Champ>
+            <Champ label="Phrase avant la liste" aide="Par exemple « Impact Centre Chrétien, c'est un centre de »"><input className={champ} value={c.vision?.intro || ''} onChange={(e) => maj('vision.intro', e.target.value)} /></Champ>
           </div>
           <div className="space-y-2">
             <ChampImage label="Image de la vision (facultative)" format="aspect-[4/3]" valeur={c.vision?.image} onChange={(v) => maj('vision.image', v)} appel={appel} />
@@ -273,7 +274,7 @@ export default function SiteEditeur({ appel }) {
         const p = c.pages?.[cle] || {};
         const m = majPage(cle);
         return (
-          <Bloc key={cle} titre={titre} description={cle === 'fi' ? 'La carte des FI est tirée de l\'application (position approximative, sans adresse).' : undefined}>
+          <Bloc key={cle} titre={titre} description={cle === 'fi' ? 'La carte des FI est tirée de l\'application (FI qui ont une position et leurs photos).' : undefined}>
             <CodeQR chemin={chemin} nom={cle} />
             <div className="grid gap-4 md:grid-cols-[1fr_280px]">
               <div className="space-y-4">
@@ -295,6 +296,25 @@ export default function SiteEditeur({ appel }) {
             </div>
             <ListeEditeur items={p.points} onChange={(v) => m('points', v)} ajouter="Ajouter un point" nouveau={{ titre: '', texte: '' }}
               champs={[{ k: 'titre', label: 'Titre', large: true }, { k: 'texte', label: 'Texte', type: 'zone' }]} />
+            {cle === 'fi' && (
+              <label className="flex items-start gap-2 text-sm"><Switch checked={p.details_complets !== false} onCheckedChange={(v) => m('details_complets', v)} />
+                <span>Carte détaillée : position exacte des maisons, adresse, photos et pilotes avec leur téléphone (comme « Trouver ma FI »). Sinon, position approximative sans adresse.</span></label>
+            )}
+            {cle !== 'fi' && (
+              <div>
+                <p className="mb-2 text-xs font-medium text-slate-600">Photos de la page</p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {(p.galerie || []).map((g, i, l) => (
+                    <div key={`${g}-${i}`} className="space-y-1">
+                      <ChampImage label={`Photo ${i + 1}`} valeur={g} appel={appel} format="aspect-[4/3]" onChange={(v) => m('galerie', l.map((x, j) => (j === i ? v : x)))} />
+                      <Ordre i={i} n={l.length} onMove={(a, d) => { const n = [...l]; [n[a], n[a + d]] = [n[a + d], n[a]]; m('galerie', n); }}
+                        onSuppr={(a) => { if (window.confirm('Retirer cette photo ?')) m('galerie', l.filter((_, j) => j !== a)); }} />
+                    </div>
+                  ))}
+                </div>
+                <Button type="button" variant="outline" className="mt-3" onClick={() => m('galerie', [...(p.galerie || []), ''])}><Plus className="mr-1.5 h-4 w-4" />Ajouter une photo</Button>
+              </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Champ label="Appel à l'action : titre"><input className={champ} value={p.cta_titre || ''} onChange={(e) => m('cta_titre', e.target.value)} /></Champ>
               <Champ label="Numéro à contacter"><input className={champ} value={p.telephone || ''} onChange={(e) => m('telephone', e.target.value)} /></Champ>

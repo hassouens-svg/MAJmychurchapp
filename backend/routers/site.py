@@ -42,14 +42,22 @@ DEFAUT: Dict[str, Any] = {
         "creneaux": [{"jour": "dimanche", "heure": "09:00"}, {"jour": "mardi", "heure": "19:30"}],
     },
     "leaders": [
-        {"id": "castanou", "groupe": "Nos pères spirituels", "role": "Père fondateur des églises Impact Centre Chrétien",
-         "noms": "Apôtre Yvan & Pasteure Modestine CASTANOU", "image": "/site/peres.webp",
+        {"id": "castanou-yvan", "groupe": "Nos pères spirituels", "fond": "sombre",
+         "role": "Père fondateur des églises Impact Centre Chrétien",
+         "noms": "Pasteurs Yvan & Modestine CASTANOU", "image": "/site/castanou-yvan.webp",
          "description": (
              "Yvan Castanou est le Père fondateur des églises « Impact Centre Chrétien » implantées dans le monde, "
              "à travers lesquelles le Saint-Esprit transforme une multitude d'hommes et de femmes en de véritables "
              "adorateurs (disciples). Après un premier cursus biblique en Angleterre, il a suivi l'Institut Biblique "
              "de Paris et l'Académie des Hautes Études Théologiques et Pastorales.")},
-        {"id": "hamy", "groupe": "Nos bergers en BFC", "role": "Bergers d'Impact Centre Chrétien en Bourgogne-Franche-Comté",
+        {"id": "castanou-yves", "groupe": "Nos pères spirituels", "fond": "clair",
+         "role": "",
+         "noms": "Pasteurs Yves & Habi CASTANOU", "image": "/site/castanou-yves.webp",
+         "description": (
+             "Les pasteurs Yves et Habi Castanou accompagnent la famille Impact Centre Chrétien avec un cœur de "
+             "père et de mère, pour que chacun grandisse dans la foi et accomplisse l'appel de Dieu sur sa vie.")},
+        {"id": "hamy", "groupe": "Nos bergers en BFC", "fond": "clair",
+         "role": "Bergers d'Impact Centre Chrétien en Bourgogne-Franche-Comté",
          "noms": "Pasteurs Narcisse & Nathalie HAMY", "image": "/site/bergers.webp",
          "description": (
              "Les pasteurs Narcisse et Nathalie Hamy prennent soin des églises Impact Centre Chrétien de "
@@ -57,16 +65,17 @@ DEFAUT: Dict[str, Any] = {
              "et serve Dieu avec ses dons.")},
     ],
     "vision": {
-        "sur": "Notre vision",
-        "titre": "La vision d'ICC Dijon",
-        "texte": "Construire des générations de disciples qui influencent positivement leur environnement.",
-        "image": "",
-        "points": [
-            {"titre": "Adorer", "texte": "Rencontrer Dieu et le célébrer, chaque semaine, ensemble."},
-            {"titre": "Grandir", "texte": "Devenir des disciples enracinés dans la Parole."},
-            {"titre": "Servir", "texte": "Mettre nos dons au service de l'Église et de la ville."},
-            {"titre": "Impacter", "texte": "Porter l'Évangile et l'amour de Christ autour de nous."},
-        ],
+        "sur": "Qui sommes-nous ?",
+        "titre": "Notre Vision",
+        "texte": (
+            "Construire des hommes et des femmes qui inspirent et influencent positivement leur environnement "
+            "pour la gloire de Dieu et pour l'avancement de l'humanité."),
+        "image": "/site/vision.webp",
+        "intro": "Impact Centre Chrétien, c'est un centre de",
+        "points": [{"titre": t, "texte": ""} for t in (
+            "Refuge", "Transformation", "Puissance spirituelle", "Formation", "Adoration", "Excellence",
+            "Édification et épanouissement", "Puissance économique et financière", "Communion et d'expression",
+            "En devenir", "Multiracial", "Impact")],
     },
     "pages": {
         "fdd": {
@@ -77,6 +86,7 @@ DEFAUT: Dict[str, Any] = {
                 "On s'écoute, on prie les uns pour les autres, on s'entraide et on grandit dans la foi. "
                 "Quelle que soit votre situation, quelqu'un est là pour vous."),
             "image": "/site/assemblee.webp", "noir_blanc": True,
+            "galerie": ["/site/louange.webp", "/site/assemblee.webp", "/site/predication.webp"],
             "chiffre": "5", "chiffre_libelle": "familles de disciples à ICC Dijon",
             "points": [
                 {"titre": "On vous écoute", "texte": "Vous voulez parler à quelqu'un ? Une personne de confiance prend le temps de vous écouter."},
@@ -95,7 +105,7 @@ DEFAUT: Dict[str, Any] = {
                 "Une Famille d'Impact (FI), c'est une rencontre chaque semaine chez une famille d'accueil, "
                 "dans votre quartier. On y vit des moments de partage, de communion fraternelle, d'édification "
                 "et de soutien. Chacun y a sa place, que vous soyez à l'église depuis longtemps ou non."),
-            "image": "/site/louange.webp", "noir_blanc": False,
+            "image": "/site/louange.webp", "noir_blanc": False, "details_complets": True,
             "chiffre": "", "chiffre_libelle": "",
             "points": [
                 {"titre": "Près de chez vous", "texte": "Des FI dans plusieurs quartiers : trouvez la plus proche sur la carte."},
@@ -113,6 +123,7 @@ DEFAUT: Dict[str, Any] = {
                 "À ICC Dijon, les STARS sont les bénévoles qui font vivre l'église : chacun met ses dons et son "
                 "temps au service de Dieu et des autres. Accueil, louange, médias, enfants… il y a une place pour vous."),
             "image": "/site/predication.webp", "noir_blanc": False,
+            "galerie": ["/site/louange.webp", "/site/hero.webp", "/site/predication.webp", "/site/assemblee.webp"],
             "chiffre": "", "chiffre_libelle": "",
             "points": [
                 {"titre": "Accueil", "texte": "Recevoir chaque personne avec le sourire dès son arrivée."},
@@ -201,6 +212,8 @@ DEFAUT: Dict[str, Any] = {
 }
 
 _CHAMPS = set(DEFAUT)
+VERSION = 3  # monter quand une section par défaut est refaite
+REFAITES = ("leaders", "vision")
 
 
 def _fusion(defaut, valeur):
@@ -216,7 +229,10 @@ def _fusion(defaut, valeur):
 async def _contenu() -> dict:
     async with registre():
         doc = await db.site_public.find_one({"id": "site"}, {"_id": 0})
-    enregistre = (doc or {}).get("contenu") or {}
+    enregistre = dict((doc or {}).get("contenu") or {})
+    if (doc or {}).get("version", 1) < VERSION:
+        for k in REFAITES:
+            enregistre.pop(k, None)
     return _fusion(copy.deepcopy(DEFAUT), {k: v for k, v in enregistre.items() if k in _CHAMPS})
 
 
@@ -244,20 +260,38 @@ async def image(iid: str):
 
 @router.get("/site/fi")
 async def familles_impact(response: Response):
-    """Familles d'Impact pour la carte du site : position arrondie (~1 km), jamais l'adresse ni les pilotes."""
+    """
+    Familles d'Impact pour la carte du site. Avec « détails complets » (réglable dans l'Hyper Admin) :
+    position exacte, adresse, photos et pilotes, comme la carte « Trouver ma FI » ; sinon position arrondie (~1 km).
+    """
     response.headers["Cache-Control"] = "public, max-age=300, s-maxage=300"
+    complet = bool(((await _contenu()).get("pages") or {}).get("fi", {}).get("details_complets", True))
     fis = await db.familles_impact.find({"latitude": {"$exists": True, "$ne": None}}, {"_id": 0}).to_list(length=None)
+    pilotes, membres = {}, {}
+    if complet and fis:
+        for p in await db.fi_pilotes.find({}, {"_id": 0}).to_list(length=None):
+            pilotes.setdefault(p.get("fi_id"), []).append(
+                {"prenom": p.get("prenom") or "", "nom": p.get("nom") or "", "telephone": p.get("telephone") or ""})
+        for m in await db.fi_membres.find({}, {"_id": 0, "fi_id": 1}).to_list(length=None):
+            membres[m.get("fi_id")] = membres.get(m.get("fi_id"), 0) + 1
     sortie = []
     for fi in fis:
         try:
-            lat, lng = round(float(fi["latitude"]), 2), round(float(fi["longitude"]), 2)
+            lat, lng = float(fi["latitude"]), float(fi["longitude"])
         except (KeyError, TypeError, ValueError):
             continue
-        sortie.append({
-            "id": fi.get("id"), "nom": fi.get("nom") or "Famille d'Impact", "ville": fi.get("ville") or "",
-            "horaires": fi.get("horaires") or "", "tranche_age": fi.get("tranche_age") or "", "lat": lat, "lng": lng,
-        })
-    return {"familles": sortie}
+        horaires = fi.get("horaires") or (
+            f"{fi['heure_debut']} - {fi.get('heure_fin') or ''}".strip(" -") if fi.get("heure_debut") else "")
+        e = {"id": fi.get("id"), "nom": fi.get("nom") or "Famille d'Impact", "ville": fi.get("ville") or "",
+             "horaires": horaires, "tranche_age": fi.get("tranche_age") or ""}
+        if complet:
+            e.update(lat=lat, lng=lng, adresse=fi.get("adresse") or "",
+                     photos=[x for x in (fi.get("photos") or []) if isinstance(x, str) and x.startswith(("http", "/"))][:6],
+                     pilotes=pilotes.get(fi.get("id"), []), membres=membres.get(fi.get("id"), 0))
+        else:
+            e.update(lat=round(lat, 2), lng=round(lng, 2))
+        sortie.append(e)
+    return {"familles": sortie, "details": complet}
 
 
 # --- Hyper Admin -------------------------------------------------------------------------------
@@ -286,7 +320,7 @@ async def enregistrer(c: Contenu, _: dict = Depends(hyper)):
     async with registre():
         await db.site_public.update_one(
             {"id": "site"},
-            {"$set": {"id": "site", "contenu": contenu, "maj": datetime.now(timezone.utc).isoformat()}},
+            {"$set": {"id": "site", "contenu": contenu, "version": VERSION, "maj": datetime.now(timezone.utc).isoformat()}},
             upsert=True,
         )
     await _noter("site_modifie")

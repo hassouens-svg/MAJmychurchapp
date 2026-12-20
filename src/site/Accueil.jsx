@@ -5,7 +5,7 @@ import {
   ArrowRight, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clock, HandHeart, MapPin, Navigation, Phone,
 } from 'lucide-react';
 import {
-  API, Affiche, BoutonPill, Incline, Reveal, Titre, itineraire, pastille, telLien, useMouvementReduit,
+  API, Affiche, BoutonPill, Incline, Reveal, SERIF, Titre, itineraire, pastille, telLien, useMouvementReduit,
 } from './commun';
 import { CarteExtension } from './Extensions';
 
@@ -21,6 +21,28 @@ function useEvenements() {
 }
 
 // --- Carrousel du bandeau -------------------------------------------------------------------------
+
+/** Titre du bandeau : le dernier mot (la ville) en italique élégant, le reste plus léger. */
+function TitreHero({ titre = '' }) {
+  const mots = titre.trim().split(/\s+/);
+  const fin = mots.length > 1 ? mots.pop() : '';
+  const debut = mots.join(' ');
+  let n = 0;
+  const lettres = (texte) => [...texte].map((ch) => {
+    n += 1;
+    return <span key={n} className="sp-lettre" style={{ animationDelay: `${0.25 + n * 0.035}s` }}>{ch === ' ' ? '\u00a0' : ch}</span>;
+  });
+  return (
+    <h1 className="max-w-5xl text-white" aria-label={titre}>
+      <span aria-hidden="true" className="block text-[30px] font-normal leading-[1.08] tracking-[-0.02em] text-white/90 sm:text-5xl lg:text-[64px]">{lettres(debut)}</span>
+      {fin && (
+        <span aria-hidden="true" className="mt-1 block pb-2 text-[68px] italic leading-[0.95] tracking-[-0.01em] sm:text-[110px] lg:text-[148px]" style={{ fontFamily: SERIF }}>
+          {lettres(fin)}<span className="sp-lettre text-[#c99be0]" style={{ animationDelay: `${0.3 + (n + 1) * 0.035}s` }}>.</span>
+        </span>
+      )}
+    </h1>
+  );
+}
 
 function Carrousel({ hero }) {
   const images = (hero.images?.length ? hero.images : [hero.image]).filter(Boolean);
@@ -49,7 +71,7 @@ function Carrousel({ hero }) {
       ))}
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#1d0b1f] via-[#1d0b1f]/45 to-[#1d0b1f]/30" />
       <div className="mx-auto w-full max-w-7xl px-4 pb-16 pt-40 sm:px-6 sm:pb-20">
-        <h1 className="sp-monte max-w-5xl text-[44px] font-bold leading-[1.02] tracking-tight text-white sm:text-7xl lg:text-[88px]">{hero.titre}</h1>
+        <TitreHero titre={hero.titre} />
         {hero.sous_titre && <p className="sp-monte mt-6 max-w-2xl text-lg leading-relaxed text-white/85 sm:text-xl" style={{ animationDelay: '.15s' }}>{hero.sous_titre}</p>}
         <div className="sp-monte mt-9 flex flex-wrap gap-3" style={{ animationDelay: '.3s' }}>
           <BoutonPill to="/site#programme" variante="blanc">{hero.bouton || 'Découvrir le programme'}<ArrowRight className="h-4 w-4" /></BoutonPill>
@@ -96,22 +118,48 @@ function Defilant({ mots }) {
 
 // --- Pères spirituels et bergers : photo et texte en alternance ---------------------------------
 
-function Couple({ c, inverse }) {
-  return (
-    <div className={`grid items-center gap-10 lg:grid-cols-2 lg:gap-20 ${inverse ? 'lg:[&>*:first-child]:order-2' : ''}`}>
-      <Reveal de={inverse ? 'droite' : 'gauche'}>
-        <Incline className="group overflow-hidden rounded-[28px] bg-gradient-to-br from-[#f3e9f3] to-[#e7d6e8] shadow-[0_30px_80px_-30px_rgba(86,25,91,.45)]" max={5}>
-          <div className="sp-masque aspect-[4/5] overflow-hidden">
-            {c.image && <img src={c.image} alt={c.noms} loading="lazy" className="sp-zoom-img h-full w-full object-cover object-top" />}
-          </div>
-        </Incline>
+/** Photo à la forme organique qui se transforme, se dévoile au défilement et s'ouvre au survol. */
+function PhotoMorph({ src, alt, sombre }) {
+  if (sombre) {
+    // Photo sur fond noir : elle se fond dans le fond, un halo vivant tourne derrière
+    return (
+      <Reveal de="flou" className="sp-morph-cadre group relative">
+        <div className="sp-morph-halo absolute inset-[8%] -z-0 bg-[#8b3a91]/45" aria-hidden="true" />
+        <div className="sp-morph-halo sp-halo-2 absolute inset-[18%] -z-0 bg-[#c99be0]/25" aria-hidden="true" />
+        {src && <img src={src} alt={alt} loading="lazy" className="sp-fondu-bords relative w-full scale-110 transition-transform duration-[1.2s] ease-out group-hover:scale-[1.15]" />}
       </Reveal>
+    );
+  }
+  return (
+    <Reveal de="zoom" className="sp-morph-cadre group relative">
+      <div className="sp-morph-halo absolute -inset-6 -z-10 bg-[#56195b]/15" aria-hidden="true" />
+      <Incline max={4} className="rounded-[inherit]">
+        <div className="sp-morph overflow-hidden bg-gradient-to-br from-[#f3e9f3] to-[#e7d6e8]">
+          {src && <img src={src} alt={alt} loading="lazy" className="sp-zoom-img aspect-[4/5] w-full object-cover object-top" />}
+        </div>
+      </Incline>
+    </Reveal>
+  );
+}
+
+function Couple({ c, inverse }) {
+  const sombre = c.fond === 'sombre';
+  const contenu = (
+    <div className={`grid items-center gap-10 lg:grid-cols-2 lg:gap-20 ${inverse ? 'lg:[&>*:first-child]:order-2' : ''}`}>
+      <PhotoMorph src={c.image} alt={c.noms} sombre={sombre} />
       <div>
-        <Reveal de="bas"><p className="text-sm font-semibold uppercase tracking-[.18em] text-[#56195b]/70">{c.role}</p></Reveal>
-        <Reveal de="bas" delai={100}><h3 className="mt-4 text-3xl font-bold leading-[1.1] text-[#1d0b1f] sm:text-5xl">{c.noms}</h3></Reveal>
-        <Reveal de="bas" delai={200}><span className="mt-7 block h-[3px] w-16 rounded bg-[#56195b]" /></Reveal>
-        <Reveal de="bas" delai={300}><p className="mt-7 whitespace-pre-line text-lg leading-relaxed text-[#32373c]">{c.description}</p></Reveal>
+        {c.role && <Reveal de={inverse ? 'gauche' : 'droite'}><p className={`text-sm font-semibold uppercase tracking-[.18em] ${sombre ? 'text-[#d9b6e6]' : 'text-[#56195b]/70'}`}>{c.role}</p></Reveal>}
+        <Reveal de={inverse ? 'gauche' : 'droite'} delai={120}><h3 className={`mt-4 text-[34px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-5xl ${sombre ? 'text-white' : 'text-[#1d0b1f]'}`}>{c.noms}</h3></Reveal>
+        <Reveal de={inverse ? 'gauche' : 'droite'} delai={220}><span className={`mt-7 block h-[3px] w-16 rounded ${sombre ? 'bg-[#c99be0]' : 'bg-[#56195b]'}`} /></Reveal>
+        <Reveal de={inverse ? 'gauche' : 'droite'} delai={320}><p className={`mt-7 whitespace-pre-line text-lg leading-relaxed ${sombre ? 'text-white/75' : 'text-[#32373c]'}`}>{c.description}</p></Reveal>
       </div>
+    </div>
+  );
+  if (!sombre) return contenu;
+  return (
+    <div className="relative -mx-4 overflow-hidden bg-[#1d1415] px-6 py-14 sm:mx-0 sm:rounded-[40px] sm:px-12 sm:py-20 lg:px-16">
+      <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[#56195b]/40 blur-3xl" />
+      <div className="relative">{contenu}</div>
     </div>
   );
 }
@@ -136,7 +184,7 @@ function Leaders({ leaders }) {
                 <span className="h-px flex-1 bg-[#56195b]/15" />
               </Reveal>
             )}
-            <div className="space-y-24">
+            <div className="space-y-24 sm:space-y-32">
               {g.liste.map((c) => { n += 1; return <Couple key={c.id || c.noms} c={c} inverse={n % 2 === 0} />; })}
             </div>
           </div>
@@ -146,34 +194,55 @@ function Leaders({ leaders }) {
   );
 }
 
-function Vision({ v }) {
+function ImageFlottante({ src, alt }) {
+  const ref = useRef(null);
+  const bouge = (e) => {
+    const el = ref.current;
+    if (!el || !window.matchMedia?.('(pointer: fine)').matches) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${((e.clientX - r.left) / r.width - 0.5) * 24}px`);
+    el.style.setProperty('--my', `${((e.clientY - r.top) / r.height - 0.5) * 24}px`);
+  };
   return (
-    <section className="relative overflow-hidden bg-[#56195b] py-24 text-white sm:py-32">
-      <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
+    <div ref={ref} onMouseMove={bouge} onMouseLeave={() => { ref.current?.style.setProperty('--mx', '0px'); ref.current?.style.setProperty('--my', '0px'); }} className="relative">
+      <div className="sp-anneau-vision absolute inset-[6%] -z-10 rounded-full" aria-hidden="true" />
+      <div className="sp-flotte"><img src={src} alt={alt} loading="lazy" className="sp-parallaxe sp-fondu-doux w-full" /></div>
+    </div>
+  );
+}
+
+function Vision({ v }) {
+  const points = (v.points || []).filter((p) => p.titre);
+  return (
+    <section className="relative overflow-hidden bg-gradient-to-b from-[#f6f1f7] via-white to-[#f6f1f7] py-24 sm:py-32">
+      <div className="pointer-events-none absolute left-1/2 top-0 h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-[#56195b]/[.07] blur-3xl" />
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
-        <div className={`grid gap-12 ${v.image ? 'lg:grid-cols-2 lg:items-center' : ''}`}>
-          <div>
-            <Reveal><p className="mb-4 text-sm font-semibold uppercase tracking-[.18em] text-white/70">{v.sur}</p></Reveal>
-            <Reveal delai={100}><h2 className="text-3xl font-bold leading-[1.1] sm:text-5xl">{v.titre}</h2></Reveal>
-            <Reveal delai={200}><p className="mt-8 max-w-3xl whitespace-pre-line text-2xl font-medium leading-snug text-white/90 sm:text-3xl">« {v.texte} »</p></Reveal>
-          </div>
-          {v.image && (
-            <Reveal de="zoom"><img src={v.image} alt={v.titre} loading="lazy" className="w-full rounded-[28px] shadow-2xl" /></Reveal>
+        <div className="mx-auto max-w-4xl text-center">
+          <Reveal><p className="mb-4 text-sm font-semibold uppercase tracking-[.22em] text-[#56195b]/70">{v.sur}</p></Reveal>
+          <Reveal delai={100}><h2 className="text-4xl font-semibold tracking-[-0.02em] text-[#1d0b1f] sm:text-6xl">{v.titre}</h2></Reveal>
+          <Reveal delai={200}><p className="mt-8 text-[22px] leading-snug text-[#32373c] sm:text-3xl sm:leading-snug">
+            <span className="italic text-[#56195b]" style={{ fontFamily: SERIF }}>« </span>{v.texte}<span className="italic text-[#56195b]" style={{ fontFamily: SERIF }}> »</span>
+          </p></Reveal>
+        </div>
+        <div className={`mt-16 grid items-center gap-12 ${v.image ? 'lg:grid-cols-[1.15fr_1fr] lg:gap-16' : ''}`}>
+          {v.image && <Reveal de="zoom"><ImageFlottante src={v.image} alt={v.intro || v.titre} /></Reveal>}
+          {!!points.length && (
+            <div>
+              {v.intro && <Reveal><p className="mb-6 text-2xl font-semibold text-[#1d0b1f] sm:text-3xl">{v.intro}…</p></Reveal>}
+              <ol className="grid gap-x-6 sm:grid-cols-2">
+                {points.map((p, k) => (
+                  <Reveal as="li" key={p.titre} delai={k * 60} de="droite" className="group border-b border-[#56195b]/10 py-3.5">
+                    <span className="flex items-baseline gap-3">
+                      <span className="w-7 shrink-0 text-sm tabular-nums text-[#56195b]/50">{String(k + 1).padStart(2, '0')}</span>
+                      <span className="text-lg font-medium text-[#1d0b1f] transition-transform duration-300 group-hover:translate-x-1.5 group-hover:text-[#56195b]">{p.titre}</span>
+                    </span>
+                    {p.texte && <span className="ml-10 mt-1 block text-sm text-slate-600">{p.texte}</span>}
+                  </Reveal>
+                ))}
+              </ol>
+            </div>
           )}
         </div>
-        {!!v.points?.length && (
-          <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {v.points.map((p, k) => (
-              <Reveal key={p.titre || k} delai={k * 110}>
-                <Incline className="h-full rounded-[24px] border border-white/15 bg-white/[.06] p-7 backdrop-blur transition-colors hover:bg-white/[.12]">
-                  <span className="text-sm tabular-nums text-white/50">0{k + 1}</span>
-                  <h3 className="mt-6 text-2xl font-bold">{p.titre}</h3>
-                  <p className="mt-3 leading-relaxed text-white/75">{p.texte}</p>
-                </Incline>
-              </Reveal>
-            ))}
-          </div>
-        )}
       </div>
     </section>
   );

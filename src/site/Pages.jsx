@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MapContainer, Marker, TileLayer, useMap } from 'react-leaflet';
-import { ArrowUpRight, Clock, LocateFixed, MapPin, MessageCircle, Phone, Search, Users } from 'lucide-react';
-import { API, BoutonPill, Incline, Reveal, pastille, telLien, waLien } from './commun';
+import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Clock, LocateFixed, MapPin, MessageCircle, Navigation, Phone, Search, User, Users } from 'lucide-react';
+import { API, Affiche, BoutonPill, Incline, PRUNE, Reveal, itineraire, pastille, telLien, waLien } from './commun';
 
 /** Pages intérieures : Familles de disciples, Familles d'Impact, STARS, Formations. */
 
@@ -91,8 +92,29 @@ export function PageThematique({ p, sombre }) {
       <BandeauPage sur={p.sur} titre={p.titre} accroche={p.accroche} image={p.image} noirBlanc={p.noir_blanc} />
       <Presentation p={p} />
       <Points points={p.points} sombre={sombre} />
+      <GaleriePage images={p.galerie} />
       <Appel p={p} />
     </>
+  );
+}
+
+function GaleriePage({ images }) {
+  const [ouverte, setOuverte] = useState(null);
+  const liste = (images || []).filter(Boolean);
+  if (!liste.length) return null;
+  return (
+    <section className="mx-auto max-w-7xl px-4 pt-24 sm:px-6">
+      <div className={`grid gap-3 sm:gap-4 ${liste.length === 1 ? '' : liste.length === 2 ? 'sm:grid-cols-2' : 'grid-cols-2 lg:grid-cols-4'}`}>
+        {liste.map((g, k) => (
+          <Reveal key={`${g}-${k}`} delai={k * 80} de="zoom" className={liste.length === 3 && k === 0 ? 'col-span-2 row-span-2' : ''}>
+            <button type="button" onClick={() => setOuverte(g)} className="group block h-full w-full overflow-hidden rounded-[24px]" aria-label="Agrandir la photo">
+              <img src={g} alt="" loading="lazy" className="sp-zoom-img h-full w-full object-cover" style={{ aspectRatio: liste.length === 3 && k === 0 ? '1 / 1' : '4 / 3' }} />
+            </button>
+          </Reveal>
+        ))}
+      </div>
+      {ouverte && <Affiche src={ouverte} alt="Photo" onClose={() => setOuverte(null)} />}
+    </section>
   );
 }
 
@@ -116,17 +138,58 @@ function Cadrer({ points }) {
   return null;
 }
 
+const maison = (actif) => L.divIcon({
+  className: '',
+  html: `<div style="transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center">
+    <div style="width:${actif ? 46 : 38}px;height:${actif ? 46 : 38}px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:${actif ? '#fff' : PRUNE};border:2px solid ${PRUNE};box-shadow:0 6px 16px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;transition:all .2s">
+      <svg style="transform:rotate(45deg)" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="${actif ? PRUNE : '#fff'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
+    </div></div>`,
+  iconSize: [0, 0],
+  popupAnchor: [0, -44],
+});
+
+function PhotosFI({ photos, nom, hauteur = 'aspect-[4/3]' }) {
+  const [i, setI] = useState(0);
+  const liste = photos?.length ? photos : [];
+  if (!liste.length) {
+    return (
+      <div className={`${hauteur} flex items-center justify-center bg-gradient-to-br from-[#56195b] to-[#2a0c2d] text-white/80`}>
+        <span className="text-4xl font-semibold">{(nom || 'FI').replace(/^FI\s*/i, '').slice(0, 1).toUpperCase() || 'FI'}</span>
+      </div>
+    );
+  }
+  return (
+    <div className={`group/ph relative ${hauteur} overflow-hidden bg-slate-100`}>
+      {liste.map((src, k) => <img key={src} src={src} alt={`${nom}, photo ${k + 1}`} loading="lazy" className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${k === i ? 'opacity-100' : 'opacity-0'}`} />)}
+      {liste.length > 1 && (
+        <>
+          <button type="button" onClick={(e) => { e.stopPropagation(); setI((i - 1 + liste.length) % liste.length); }} aria-label="Photo précédente"
+            className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1d0b1f] opacity-0 shadow transition-opacity group-hover/ph:opacity-100 focus-visible:opacity-100"><ChevronLeft className="h-4 w-4" /></button>
+          <button type="button" onClick={(e) => { e.stopPropagation(); setI((i + 1) % liste.length); }} aria-label="Photo suivante"
+            className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#1d0b1f] opacity-0 shadow transition-opacity group-hover/ph:opacity-100 focus-visible:opacity-100"><ChevronRight className="h-4 w-4" /></button>
+          <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 gap-1">
+            {liste.map((src, k) => <span key={src} className={`h-1.5 w-1.5 rounded-full ${k === i ? 'bg-white' : 'bg-white/50'}`} />)}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function CarteFI({ telephone }) {
   const [fis, setFis] = useState(null);
+  const [details, setDetails] = useState(false);
   const [ville, setVille] = useState('');
   const [moi, setMoi] = useState(null);
   const [adresse, setAdresse] = useState('');
   const [message, setMessage] = useState('');
   const [survol, setSurvol] = useState(null);
+  const [choisie, setChoisie] = useState(null);
 
   useEffect(() => {
     fetch(`${API}/api/site/fi`).then((r) => (r.ok ? r.json() : { familles: [] })).then((d) => {
       setFis(d.familles || []);
+      setDetails(!!d.details);
       const villes = [...new Set((d.familles || []).map((f) => f.ville).filter(Boolean))];
       setVille(villes.find((v) => v.toLowerCase() === 'dijon') || '');
     }).catch(() => setFis([]));
@@ -138,83 +201,115 @@ function CarteFI({ telephone }) {
     if (moi) l.sort((a, b) => a.km - b.km);
     return l;
   }, [fis, ville, moi]);
-  const points = (moi ? [[moi.lat, moi.lng], ...liste.slice(0, 3).map((f) => [f.lat, f.lng])] : liste.map((f) => [f.lat, f.lng]));
+  const points = choisie
+    ? [[choisie.lat, choisie.lng]]
+    : (moi ? [[moi.lat, moi.lng], ...liste.slice(0, 3).map((f) => [f.lat, f.lng])] : liste.map((f) => [f.lat, f.lng]));
 
   const chercher = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     if (!adresse.trim()) return;
     setMessage('Recherche…');
     try {
       const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(adresse)}&limit=1&lang=fr`);
       const c = (await r.json())?.features?.[0]?.geometry?.coordinates;
       if (!c) { setMessage('Adresse introuvable. Essayez avec le code postal et la ville.'); return; }
-      setMoi({ lat: c[1], lng: c[0] }); setVille(''); setMessage('');
+      setMoi({ lat: c[1], lng: c[0] }); setVille(''); setChoisie(null); setMessage('');
     } catch { setMessage('Recherche impossible pour le moment.'); }
   };
   const geoloc = () => {
     if (!navigator.geolocation) { setMessage('La localisation n\'est pas disponible sur cet appareil.'); return; }
     setMessage('Localisation…');
     navigator.geolocation.getCurrentPosition(
-      (p) => { setMoi({ lat: p.coords.latitude, lng: p.coords.longitude }); setVille(''); setMessage(''); },
+      (p) => { setMoi({ lat: p.coords.latitude, lng: p.coords.longitude }); setVille(''); setChoisie(null); setMessage(''); },
       () => setMessage('Localisation refusée. Saisissez votre adresse.'),
       { timeout: 10000 },
     );
   };
 
   return (
-    <section id="carte" className="scroll-mt-24 mx-auto max-w-7xl px-4 py-24 sm:px-6">
-      <Reveal className="mb-10 max-w-3xl">
-        <p className="mb-3 text-sm font-semibold uppercase tracking-[.18em] text-[#56195b]/70">Trouver ma FI</p>
-        <h2 className="text-3xl font-bold leading-[1.1] text-[#1d0b1f] sm:text-5xl">La Famille d'Impact la plus proche de chez vous</h2>
-      </Reveal>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div>
-          <form onSubmit={chercher} className="flex gap-2">
-            <label className="relative flex-1">
-              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input value={adresse} onChange={(e) => setAdresse(e.target.value)} placeholder="Votre adresse ou votre ville" aria-label="Votre adresse"
-                className="h-12 w-full rounded-full border border-slate-200 pl-11 pr-4 text-[15px] outline-none focus:border-[#56195b] focus:ring-4 focus:ring-[#56195b]/15" />
-            </label>
-            <BoutonPill className="min-h-[48px] px-5" onClick={chercher}>Chercher</BoutonPill>
-          </form>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={geoloc} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#56195b]/5 px-4 text-sm font-medium text-[#56195b] hover:bg-[#56195b]/10"><LocateFixed className="h-4 w-4" />Me localiser</button>
-            {villes.length > 1 && (
-              <select value={ville} onChange={(e) => { setVille(e.target.value); setMoi(null); }} aria-label="Ville"
-                className="h-10 rounded-full border border-slate-200 bg-white px-4 text-sm outline-none focus:border-[#56195b]">
-                <option value="">Toutes les villes</option>
-                {villes.map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
-            )}
-          </div>
-          {message && <p className="mt-3 text-sm text-slate-600" role="status">{message}</p>}
-          <div className="mt-6 max-h-[460px] space-y-3 overflow-y-auto pr-1">
-            {fis === null && <div className="h-40 animate-pulse rounded-[20px] bg-[#fbf8fb]" />}
-            {fis && !liste.length && <p className="rounded-[20px] bg-[#fbf8fb] p-6 text-slate-600">Aucune Famille d'Impact n'est encore indiquée sur la carte. Appelez-nous, nous vous orientons.</p>}
-            {liste.map((f, k) => (
-              <div key={f.id || k} onMouseEnter={() => setSurvol(f.id)} onMouseLeave={() => setSurvol(null)}
-                className={`rounded-[20px] p-4 ring-1 transition-shadow ${survol === f.id ? 'bg-white shadow-lg ring-[#56195b]/30' : 'bg-[#fbf8fb] ring-black/5'}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <p className="font-bold text-[#1d0b1f]">{f.nom}</p>
-                  {f.km != null && <span className="shrink-0 rounded-full bg-[#56195b] px-2.5 py-0.5 text-xs font-semibold text-white">{f.km < 1 ? '< 1' : Math.round(f.km)} km</span>}
-                </div>
-                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
-                  {f.ville && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{f.ville}</span>}
-                  {f.horaires && <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" />{f.horaires}</span>}
-                  {f.tranche_age && <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5" />{f.tranche_age}</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-          {telephone && <p className="mt-4 text-sm text-slate-600">L'adresse exacte vous est donnée par téléphone : <a href={telLien(telephone)} className="font-semibold text-[#56195b]">{telephone}</a></p>}
+    <section id="carte" className="scroll-mt-24 bg-white py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <Reveal className="mb-8 max-w-3xl">
+          <p className="mb-3 text-sm font-semibold uppercase tracking-[.18em] text-[#56195b]/70">Trouver ma FI</p>
+          <h2 className="text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-[#1d0b1f] sm:text-5xl">La Famille d'Impact la plus proche de chez vous</h2>
+        </Reveal>
+        <form onSubmit={chercher} className="flex max-w-3xl flex-wrap items-center gap-2 rounded-full bg-white p-2 shadow-[0_8px_30px_rgba(0,0,0,.10)] ring-1 ring-black/5">
+          <label className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input value={adresse} onChange={(e) => setAdresse(e.target.value)} placeholder="Entrez votre adresse" aria-label="Votre adresse"
+              className="h-12 w-full rounded-full bg-transparent pl-11 pr-3 text-[15px] outline-none" />
+          </label>
+          <button type="button" onClick={geoloc} className="hidden h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-[#56195b] hover:bg-[#56195b]/5 sm:inline-flex"><LocateFixed className="h-4 w-4" />Me localiser</button>
+          <BoutonPill className="min-h-[44px] px-5" onClick={chercher}><Search className="h-4 w-4" />Chercher</BoutonPill>
+        </form>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={geoloc} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#56195b]/5 px-4 text-sm font-medium text-[#56195b] hover:bg-[#56195b]/10 sm:hidden"><LocateFixed className="h-4 w-4" />Me localiser</button>
+          {villes.length > 1 && (
+            <select value={ville} onChange={(e) => { setVille(e.target.value); setMoi(null); setChoisie(null); }} aria-label="Ville"
+              className="h-10 rounded-full border border-slate-200 bg-white px-4 text-sm outline-none focus:border-[#56195b]">
+              <option value="">Toutes les villes</option>
+              {villes.map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+          )}
+          {message && <p className="text-sm text-slate-600" role="status">{message}</p>}
         </div>
-        <div className="h-[60vh] min-h-[380px] overflow-hidden rounded-[28px] shadow-sm ring-1 ring-black/5 lg:sticky lg:top-28">
-          <MapContainer center={[47.32, 5.04]} zoom={12} scrollWheelZoom={false} className="h-full w-full">
-            <TileLayer attribution='&copy; OpenStreetMap' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-            <Cadrer points={points} />
-            {moi && <Marker position={[moi.lat, moi.lng]} icon={pastille(true, 'Vous')} />}
-            {liste.map((f, k) => <Marker key={f.id || k} position={[f.lat, f.lng]} icon={pastille(survol === f.id, 'FI')} title={f.nom} zIndexOffset={survol === f.id ? 1000 : 0} />)}
-          </MapContainer>
+
+        <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div>
+            <p className="mb-4 text-sm text-slate-600">{fis ? `${liste.length} Famille${liste.length > 1 ? 's' : ''} d'Impact` : ''}{moi ? ' · de la plus proche à la plus éloignée' : ''}</p>
+            {fis === null && <div className="grid gap-5 sm:grid-cols-2">{[0, 1].map((k) => <div key={k} className="aspect-[4/3] animate-pulse rounded-[20px] bg-[#fbf8fb]" />)}</div>}
+            {fis && !liste.length && <p className="rounded-[20px] bg-[#fbf8fb] p-6 text-slate-600">Aucune Famille d'Impact n'est encore indiquée sur la carte. Appelez-nous, nous vous orientons.</p>}
+            <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2">
+              {liste.map((f, k) => (
+                <Reveal key={f.id || k} delai={Math.min(k, 6) * 60}>
+                  <article onMouseEnter={() => setSurvol(f.id)} onMouseLeave={() => setSurvol(null)} onClick={() => setChoisie(f)}
+                    className="group cursor-pointer">
+                    <div className={`overflow-hidden rounded-[20px] ring-2 transition-shadow ${survol === f.id || choisie?.id === f.id ? 'shadow-xl ring-[#56195b]/40' : 'ring-transparent'}`}>
+                      <PhotosFI photos={f.photos} nom={f.nom} />
+                    </div>
+                    <div className="px-1 pt-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="font-semibold text-[#1d0b1f]">{f.nom}</h3>
+                        {f.km != null && <span className="shrink-0 text-sm font-semibold text-[#56195b]">{f.km < 1 ? '< 1' : f.km.toFixed(1).replace('.', ',')} km</span>}
+                      </div>
+                      <p className="mt-0.5 text-sm text-slate-600">{[f.adresse || f.ville, f.tranche_age].filter(Boolean).join(' · ')}</p>
+                      {f.horaires && <p className="mt-0.5 text-sm text-slate-600">{f.horaires}</p>}
+                    </div>
+                  </article>
+                </Reveal>
+              ))}
+            </div>
+            {!details && telephone && <p className="mt-6 text-sm text-slate-600">L'adresse exacte vous est donnée par téléphone : <a href={telLien(telephone)} className="font-semibold text-[#56195b]">{telephone}</a></p>}
+          </div>
+          <div className="h-[65vh] min-h-[400px] overflow-hidden rounded-[24px] shadow-sm ring-1 ring-black/5 lg:sticky lg:top-28 lg:h-[calc(100vh-9rem)]">
+            <MapContainer center={[47.32, 5.04]} zoom={12} scrollWheelZoom className="h-full w-full">
+              <TileLayer attribution='&copy; OpenStreetMap' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+              <Cadrer points={points} />
+              {moi && <Marker position={[moi.lat, moi.lng]} icon={pastille(true, 'Vous')} />}
+              {liste.map((f, k) => (
+                <Marker key={f.id || k} position={[f.lat, f.lng]} icon={details ? maison(survol === f.id || choisie?.id === f.id) : pastille(survol === f.id, 'FI')}
+                  zIndexOffset={survol === f.id ? 1000 : 0} title={f.nom}>
+                  <Popup maxWidth={280} minWidth={240}>
+                    <div style={{ fontFamily: 'inherit' }} className="-mx-[20px] -my-[14px] w-[260px] overflow-hidden rounded-[12px]">
+                      <PhotosFI photos={f.photos} nom={f.nom} hauteur="h-36" />
+                      <div className="space-y-1.5 p-3.5 text-[13px] text-[#32373c]">
+                        <p className="text-[15px] font-semibold text-[#1d0b1f]">{f.nom}</p>
+                        {f.adresse && <a href={itineraire({ adresse: f.adresse, lat: f.lat, lng: f.lng })} target="_blank" rel="noopener noreferrer" className="flex gap-1.5 text-[#56195b] underline"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{f.adresse}</a>}
+                        {f.horaires && <p className="flex gap-1.5"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" />{f.horaires}</p>}
+                        {f.tranche_age && <p className="flex gap-1.5"><Users className="mt-0.5 h-3.5 w-3.5 shrink-0" />{f.tranche_age}</p>}
+                        {(f.pilotes || []).map((pl, j) => (
+                          <p key={j} className="flex flex-wrap gap-x-1.5"><User className="mt-0.5 h-3.5 w-3.5 shrink-0" />{`${pl.prenom} ${pl.nom}`.trim()}
+                            {pl.telephone && <a href={telLien(pl.telephone)} className="font-semibold text-[#56195b]">{pl.telephone}</a>}</p>
+                        ))}
+                        {f.membres > 0 && <p className="text-slate-500">{f.membres} membre{f.membres > 1 ? 's' : ''}</p>}
+                        {f.adresse && <a href={itineraire({ adresse: f.adresse, lat: f.lat, lng: f.lng })} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#56195b] px-3 py-1.5 text-[12px] font-medium !text-white"><Navigation className="h-3.5 w-3.5" />Itinéraire</a>}
+                      </div>
+                    </div>
+                  </Popup>
+                </Marker>
+              ))}
+            </MapContainer>
+          </div>
         </div>
       </div>
     </section>
