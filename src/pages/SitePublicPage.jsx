@@ -6,6 +6,7 @@ import { Entete, PiedDePage } from '../site/Cadre';
 import Accueil from '../site/Accueil';
 import Extensions from '../site/Extensions';
 import PageCompetences from '../site/Competences';
+import PageFdd, { Desinscription } from '../site/Fdd';
 import { PageFamillesImpact, PageFormations, PageThematique } from '../site/Pages';
 
 /**
@@ -24,7 +25,8 @@ const TITRES = {
 
 function Contenu({ site, pathname }) {
   switch (pathname) {
-    case '/site/familles-de-disciples': return <PageThematique p={site.pages?.fdd} />;
+    case '/site/familles-de-disciples': return <PageFdd p={site.pages?.fdd} site={site} />;
+    case '/site/desinscription': return <Desinscription />;
     case '/site/familles-impact': return <PageFamillesImpact p={site.pages?.fi} />;
     case '/site/stars': return <PageThematique p={site.pages?.stars} sombre />;
     case '/site/formations': return <PageFormations f={site.formations} image={site.galerie?.[0] || site.hero?.image} />;

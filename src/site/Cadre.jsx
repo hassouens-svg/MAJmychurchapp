@@ -95,7 +95,7 @@ export function Entete({ site }) {
   const [defile, setDefile] = useState(false);
   const { pathname } = useLocation();
   // Les pages qui commencent par une grande photo : en-tête transparent par-dessus
-  const avecBandeau = !pathname.startsWith('/site/extensions') && !pathname.startsWith('/site/expansions');
+  const avecBandeau = !['/site/extensions', '/site/expansions', '/site/desinscription'].some((c) => pathname.startsWith(c));
   const surPhoto = avecBandeau && !defile && !ouvert;
   useEffect(() => setOuvert(false), [pathname]);
   useEffect(() => {

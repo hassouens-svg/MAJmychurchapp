@@ -24,7 +24,7 @@ export function BandeauPage({ sur, titre, accroche, image, noirBlanc }) {
   );
 }
 
-function Appel({ p }) {
+export function Appel({ p }) {
   if (!p.cta_titre) return null;
   return (
     <section className="px-4 py-24 sm:px-6">
@@ -51,7 +51,7 @@ function Appel({ p }) {
   );
 }
 
-function Presentation({ p }) {
+export function Presentation({ p }) {
   return (
     <section className={`mx-auto grid max-w-7xl gap-12 px-4 py-24 sm:px-6 lg:gap-20 ${p.chiffre ? 'lg:grid-cols-[1.3fr_1fr]' : ''}`}>
       <Reveal><p className={`whitespace-pre-line text-2xl font-medium leading-snug text-[#1d0b1f] sm:text-3xl ${p.chiffre ? '' : 'max-w-4xl'}`}>{p.texte}</p></Reveal>
@@ -65,7 +65,7 @@ function Presentation({ p }) {
   );
 }
 
-function Points({ points, sombre }) {
+export function Points({ points, sombre }) {
   if (!points?.length) return null;
   return (
     <section className={sombre ? 'bg-[#1d0b1f] py-24 text-white' : 'bg-[#fbf8fb] py-24'}>

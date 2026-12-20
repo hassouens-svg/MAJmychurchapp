@@ -20,6 +20,10 @@
     {
       "path": "/api/mails/cron",
       "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/site/lettre/cron",
+      "schedule": "30 6 * * *"
     }
   ]
 }

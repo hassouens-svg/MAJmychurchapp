@@ -155,6 +155,71 @@ function CodeQR({ chemin, nom }) {
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'].map((j) => [j, j[0].toUpperCase() + j.slice(1)]);
 
+/** Liste de textes courts (badges, avantages). */
+function ListeTextes({ items, onChange, ajouter }) {
+  const l = items || [];
+  return (
+    <div className="space-y-2">
+      {l.map((t, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <input className={champ} value={t} onChange={(e) => onChange(l.map((x, j) => (j === i ? e.target.value : x)))} />
+          <Ordre i={i} n={l.length} onMove={(a, d) => { const n = [...l]; [n[a], n[a + d]] = [n[a + d], n[a]]; onChange(n); }} onSuppr={(a) => onChange(l.filter((_, j) => j !== a))} />
+        </div>
+      ))}
+      <Button type="button" variant="outline" size="sm" onClick={() => onChange([...l, ''])}><Plus className="mr-1.5 h-4 w-4" />{ajouter}</Button>
+    </div>
+  );
+}
+
+/** Abonnés et envois de la lettre d'encouragement. */
+function LettreAbonnes({ appel }) {
+  const [etat, setEtat] = useState(null);
+  const [apercu, setApercu] = useState(null);
+  const [test, setTest] = useState('');
+  const [enCours, setEnCours] = useState(false);
+  const charger = () => appel('/site/lettre').then(setEtat).catch((e) => toast.error(e.message));
+  useEffect(() => { charger(); }, []);
+  const action = async (fn) => { setEnCours(true); try { await fn(); } catch (e) { toast.error(e.message); } finally { setEnCours(false); } };
+  const supprimer = (a) => window.confirm(`Supprimer l'abonné ${a.email} ?`) && action(async () => { await appel(`/site/lettre/abonnes/${a.id}`, { method: 'DELETE' }); await charger(); });
+  if (!etat) return <p className="text-sm text-slate-500">Chargement des abonnés…</p>;
+  return (
+    <div className="space-y-4 rounded-xl border border-slate-200 p-4" data-testid="hyper-lettre">
+      {!etat.envoi_configure && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">L'envoi des e-mails n'est pas encore branché (clé Resend et adresse d'expédition dans Vercel). Les inscriptions sont bien enregistrées.</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => action(async () => setApercu(await appel('/site/lettre/apercu')))}>Aperçu du message</Button>
+        <input className={`${champ} max-w-[240px]`} type="email" placeholder="adresse pour un test" value={test} onChange={(e) => setTest(e.target.value)} />
+        <Button type="button" variant="outline" size="sm" disabled={enCours || !test} onClick={() => action(async () => { await appel('/site/lettre/test', { method: 'POST', body: JSON.stringify({ email: test }) }); toast.success('Test envoyé.'); })}>Envoyer un test</Button>
+        <Button type="button" size="sm" disabled={enCours || !etat.abonnes.length} onClick={() => window.confirm(`Envoyer la lettre maintenant à ${etat.abonnes.length} abonné(s) ?`) && action(async () => { const r = await appel('/site/lettre/envoyer', { method: 'POST' }); toast.success(`${r.envoyes} message(s) envoyé(s).`); await charger(); })}>Envoyer maintenant</Button>
+      </div>
+      {apercu && (
+        <div>
+          <div className="mb-1 flex items-center justify-between text-xs text-slate-500"><span>Sujet : {apercu.sujet}</span><button type="button" className="underline" onClick={() => setApercu(null)}>Fermer</button></div>
+          <iframe title="Aperçu de la lettre" srcDoc={apercu.html} sandbox="" className="h-[520px] w-full rounded-lg border" />
+        </div>
+      )}
+      <div>
+        <p className="text-sm font-semibold text-slate-800">Abonnés <span className="font-normal text-slate-500">({etat.abonnes.length})</span></p>
+        {!etat.abonnes.length ? <p className="mt-2 text-sm text-slate-500">Aucun abonné pour l'instant.</p> : (
+          <ul className="mt-2 max-h-[320px] divide-y divide-slate-100 overflow-y-auto">
+            {etat.abonnes.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 py-2 text-sm">
+                <div className="min-w-0 flex-1"><p className="font-medium text-slate-900">{a.prenom} · {a.email}</p><p className="text-xs text-slate-500">{[a.telephone, a.cree && new Date(a.cree).toLocaleDateString('fr-FR')].filter(Boolean).join(' · ')}</p></div>
+                <Button type="button" variant="ghost" size="sm" className="text-red-600" onClick={() => supprimer(a)} aria-label="Supprimer"><Trash2 className="h-4 w-4" /></Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {!!etat.envois.length && (
+        <div>
+          <p className="text-sm font-semibold text-slate-800">Derniers envois</p>
+          <ul className="mt-1 text-xs text-slate-600">{etat.envois.map((e) => <li key={e.id}>{new Date(e.le).toLocaleString('fr-FR')} · {e.envoyes} envoyé(s){e.erreurs ? `, ${e.erreurs} échec(s)` : ''}</li>)}</ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Fiches de la Matrice de compétence affichées sur « Nos compétences » : masquer ou supprimer. */
 function FichesCompetences({ appel }) {
   const [fiches, setFiches] = useState(null);
@@ -309,7 +374,87 @@ export default function SiteEditeur({ appel }) {
           champs={[{ k: 'titre', label: 'Titre', large: true }, { k: 'texte', label: 'Texte', type: 'zone' }]} />
       </Bloc>
 
-      {[['fdd', 'Page Familles de disciples', '/site/familles-de-disciples'], ['fi', "Page Familles d'Impact", '/site/familles-impact'], ['stars', 'Page STARS', '/site/stars'], ['competences', 'Page Nos compétences (Matrice)', '/site/competences']].map(([cle, titre, chemin]) => {
+      <Bloc titre="Familles de disciples : accueil, rendez-vous et lettre" description="Le haut de la page Familles de disciples. Les rendez-vous de la semaine viennent du « Programme » (plus bas).">
+        {(() => {
+          const p = c.pages?.fdd || {};
+          const m = majPage('fdd');
+          const l = p.lettre || {};
+          const ml = (k, v) => m('lettre', { ...l, [k]: v });
+          const sante = p.sante || {};
+          const ms = (k, v) => m('sante', { ...sante, [k]: v });
+          return (
+            <div className="space-y-6">
+              <div>
+                <p className="mb-2 text-sm font-semibold text-slate-800">Diaporama</p>
+                <ListeEditeur items={p.diapos} onChange={(v) => m('diapos', v)} ajouter="Ajouter une diapositive" appel={appel}
+                  nouveau={{ titre: '', texte: '', bouton: 'Voir les rendez-vous', cible: '#chaque-semaine', image: '' }}
+                  image={{ k: 'image', label: 'Photo', format: 'aspect-[3/2]' }}
+                  champs={[{ k: 'titre', label: 'Titre', large: true }, { k: 'texte', label: 'Texte', large: true }, { k: 'bouton', label: 'Bouton' },
+                    { k: 'cible', label: 'Le bouton mène à', options: [['#chaque-semaine', 'Rendez-vous'], ['#lettre', 'Lettre d’encouragement'], ['#rejoindre', 'Rejoindre une famille']] }]} />
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div><p className="mb-2 text-sm font-semibold text-slate-800">Badges sous le diaporama</p><ListeTextes items={p.badges} onChange={(v) => m('badges', v)} ajouter="Ajouter un badge" /></div>
+                <div className="space-y-3">
+                  <Champ label="Titre « Chaque semaine »"><input className={champ} value={p.semaine_titre || ''} onChange={(e) => m('semaine_titre', e.target.value)} /></Champ>
+                  <Champ label="Texte"><textarea className={zone} value={p.semaine_texte || ''} onChange={(e) => m('semaine_texte', e.target.value)} /></Champ>
+                </div>
+              </div>
+              <div className="space-y-3 rounded-xl bg-slate-50 p-3">
+                <p className="text-sm font-semibold text-slate-800">Santé d'abord (numéros d'urgence)</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Champ label="Titre"><input className={champ} value={sante.titre || ''} onChange={(e) => ms('titre', e.target.value)} /></Champ>
+                  <Champ label="Note"><input className={champ} value={sante.note || ''} onChange={(e) => ms('note', e.target.value)} /></Champ>
+                </div>
+                <Champ label="Texte"><textarea className={zone} value={sante.texte || ''} onChange={(e) => ms('texte', e.target.value)} /></Champ>
+                <ListeEditeur items={sante.numeros} onChange={(v) => ms('numeros', v)} ajouter="Ajouter un numéro" nouveau={{ numero: '', libelle: '' }}
+                  champs={[{ k: 'numero', label: 'Numéro' }, { k: 'libelle', label: 'Libellé' }]} />
+              </div>
+              <div className="space-y-3">
+                <Champ label="Titre « Notre façon de vous accueillir »"><input className={champ} value={p.accueil_titre || ''} onChange={(e) => m('accueil_titre', e.target.value)} /></Champ>
+                <ListeEditeur items={p.accueil} onChange={(v) => m('accueil', v)} ajouter="Ajouter un point" nouveau={{ titre: '', texte: '' }}
+                  champs={[{ k: 'titre', label: 'Titre', large: true }, { k: 'texte', label: 'Texte', type: 'zone' }]} />
+              </div>
+              <div className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
+                <p className="text-sm font-semibold text-slate-800">Lettre d'encouragement (e-mail chaque semaine)</p>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-2 text-sm"><Switch checked={!!l.actif} onCheckedChange={(v) => ml('actif', v)} />Envoi automatique activé</label>
+                  <label className="flex items-center gap-2 text-sm">Jour d'envoi
+                    <select className={`${champ} w-36`} value={l.jour ?? 0} onChange={(e) => ml('jour', Number(e.target.value))}>
+                      {['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'].map((j, i) => <option key={j} value={i}>{j}</option>)}
+                    </select> <span className="text-xs text-slate-500">vers 7 h 30</span>
+                  </label>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Champ label="Titre de la section"><input className={champ} value={l.titre || ''} onChange={(e) => ml('titre', e.target.value)} /></Champ>
+                  <Champ label="Sujet de l'e-mail"><input className={champ} value={l.sujet || ''} onChange={(e) => ml('sujet', e.target.value)} /></Champ>
+                </div>
+                <Champ label="Texte"><textarea className={zone} value={l.texte || ''} onChange={(e) => ml('texte', e.target.value)} /></Champ>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div><p className="mb-2 text-xs font-medium text-slate-600">Points rassurants</p><ListeTextes items={l.avantages} onChange={(v) => ml('avantages', v)} ajouter="Ajouter" /></div>
+                  <div className="space-y-3">
+                    <Champ label="Phrase en haut du formulaire"><input className={champ} value={l.formulaire || ''} onChange={(e) => ml('formulaire', e.target.value)} /></Champ>
+                    <Champ label="Mention sous le formulaire"><textarea className={zone} value={l.mention || ''} onChange={(e) => ml('mention', e.target.value)} /></Champ>
+                  </div>
+                </div>
+                <div>
+                  <p className="mb-2 text-xs font-medium text-slate-600">Messages d'encouragement (un par semaine, à tour de rôle)</p>
+                  <ListeEditeur items={l.encouragements} onChange={(v) => ml('encouragements', v)} ajouter="Ajouter un message" nouveau={{ titre: '', texte: '' }}
+                    champs={[{ k: 'titre', label: 'Titre', large: true }, { k: 'texte', label: 'Message', type: 'zone', haut: true }]} />
+                </div>
+                <LettreAbonnes appel={appel} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Champ label="« La porte est ouverte » : titre"><input className={champ} value={p.porte_titre || ''} onChange={(e) => m('porte_titre', e.target.value)} /></Champ>
+                <Champ label="Texte"><input className={champ} value={p.porte_texte || ''} onChange={(e) => m('porte_texte', e.target.value)} /></Champ>
+                <Champ label="Accès (tram, bus…)"><input className={champ} value={p.acces || ''} onChange={(e) => m('acces', e.target.value)} placeholder="ex. Tram T1 : arrêt …" /></Champ>
+                <Champ label="E-mail de contact"><input className={champ} value={p.email || ''} onChange={(e) => m('email', e.target.value)} /></Champ>
+              </div>
+            </div>
+          );
+        })()}
+      </Bloc>
+
+      {[['fdd', 'Familles de disciples : rejoindre une famille', '/site/familles-de-disciples'], ['fi', "Page Familles d'Impact", '/site/familles-impact'], ['stars', 'Page STARS', '/site/stars'], ['competences', 'Page Nos compétences (Matrice)', '/site/competences']].map(([cle, titre, chemin]) => {
         const p = c.pages?.[cle] || {};
         const m = majPage(cle);
         return (
@@ -329,8 +474,8 @@ export default function SiteEditeur({ appel }) {
                 </div>}
               </div>
               <div className="space-y-3">
-                <ChampImage label="Photo du bandeau" valeur={p.image} onChange={(v) => m('image', v)} appel={appel} />
-                <label className="flex items-center gap-2 text-sm"><Switch checked={!!p.noir_blanc} onCheckedChange={(v) => m('noir_blanc', v)} />Photo en noir et blanc</label>
+                <ChampImage label={cle === 'fdd' ? 'Photo (aperçu du menu)' : 'Photo du bandeau'} valeur={p.image} onChange={(v) => m('image', v)} appel={appel} />
+                {cle !== 'fdd' && <label className="flex items-center gap-2 text-sm"><Switch checked={!!p.noir_blanc} onCheckedChange={(v) => m('noir_blanc', v)} />Photo en noir et blanc</label>}
               </div>
             </div>
             <ListeEditeur items={p.points} onChange={(v) => m('points', v)} ajouter="Ajouter un point" nouveau={{ titre: '', texte: '' }}
@@ -339,7 +484,7 @@ export default function SiteEditeur({ appel }) {
               <label className="flex items-start gap-2 text-sm"><Switch checked={p.details_complets !== false} onCheckedChange={(v) => m('details_complets', v)} />
                 <span>Carte détaillée : position exacte des maisons, adresse, photos et pilotes avec leur téléphone (comme « Trouver ma FI »). Sinon, position approximative sans adresse.</span></label>
             )}
-            {cle !== 'fi' && cle !== 'competences' && (
+            {!['fi', 'competences', 'fdd'].includes(cle) && (
               <div>
                 <p className="mb-2 text-xs font-medium text-slate-600">Photos de la page</p>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
