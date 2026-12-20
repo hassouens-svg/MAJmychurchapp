@@ -118,48 +118,26 @@ function Defilant({ mots }) {
 
 // --- Pères spirituels et bergers : photo et texte en alternance ---------------------------------
 
-/** Photo à la forme organique qui se transforme, se dévoile au défilement et s'ouvre au survol. */
-function PhotoMorph({ src, alt, sombre }) {
-  if (sombre) {
-    // Photo sur fond noir : elle se fond dans le fond, un halo vivant tourne derrière
-    return (
-      <Reveal de="flou" className="sp-morph-cadre group relative">
-        <div className="sp-morph-halo absolute inset-[8%] -z-0 bg-[#8b3a91]/45" aria-hidden="true" />
-        <div className="sp-morph-halo sp-halo-2 absolute inset-[18%] -z-0 bg-[#c99be0]/25" aria-hidden="true" />
-        {src && <img src={src} alt={alt} loading="lazy" className="sp-fondu-bords relative w-full scale-110 transition-transform duration-[1.2s] ease-out group-hover:scale-[1.15]" />}
-      </Reveal>
-    );
-  }
-  return (
-    <Reveal de="zoom" className="sp-morph-cadre group relative">
-      <div className="sp-morph-halo absolute -inset-6 -z-10 bg-[#56195b]/15" aria-hidden="true" />
-      <Incline max={4} className="rounded-[inherit]">
-        <div className="sp-morph overflow-hidden bg-gradient-to-br from-[#f3e9f3] to-[#e7d6e8]">
-          {src && <img src={src} alt={alt} loading="lazy" className="sp-zoom-img aspect-[4/5] w-full object-cover object-top" />}
-        </div>
-      </Incline>
-    </Reveal>
-  );
-}
-
+/**
+ * Pères spirituels puis bergers : un seul grand bandeau sombre, pleine largeur.
+ * Chaque photo occupe la moitié de l'écran, bord à bord, et se fond dans le noir côté texte.
+ */
 function Couple({ c, inverse }) {
-  const sombre = c.fond === 'sombre';
-  const contenu = (
-    <div className={`grid items-center gap-10 lg:grid-cols-2 lg:gap-20 ${inverse ? 'lg:[&>*:first-child]:order-2' : ''}`}>
-      <PhotoMorph src={c.image} alt={c.noms} sombre={sombre} />
-      <div>
-        {c.role && <Reveal de={inverse ? 'gauche' : 'droite'}><p className={`text-sm font-semibold uppercase tracking-[.18em] ${sombre ? 'text-[#d9b6e6]' : 'text-[#56195b]/70'}`}>{c.role}</p></Reveal>}
-        <Reveal de={inverse ? 'gauche' : 'droite'} delai={120}><h3 className={`mt-4 text-[34px] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-5xl ${sombre ? 'text-white' : 'text-[#1d0b1f]'}`}>{c.noms}</h3></Reveal>
-        <Reveal de={inverse ? 'gauche' : 'droite'} delai={220}><span className={`mt-7 block h-[3px] w-16 rounded ${sombre ? 'bg-[#c99be0]' : 'bg-[#56195b]'}`} /></Reveal>
-        <Reveal de={inverse ? 'gauche' : 'droite'} delai={320}><p className={`mt-7 whitespace-pre-line text-lg leading-relaxed ${sombre ? 'text-white/75' : 'text-[#32373c]'}`}>{c.description}</p></Reveal>
-      </div>
-    </div>
-  );
-  if (!sombre) return contenu;
+  const cote = inverse ? 'gauche' : 'droite';
   return (
-    <div className="relative -mx-4 overflow-hidden bg-[#1d1415] px-6 py-14 sm:mx-0 sm:rounded-[40px] sm:px-12 sm:py-20 lg:px-16">
-      <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[#56195b]/40 blur-3xl" />
-      <div className="relative">{contenu}</div>
+    <div className={`relative grid min-h-[86svh] items-center lg:grid-cols-2 ${inverse ? 'lg:[&>*:first-child]:order-2' : ''}`}>
+      <Reveal de="flou" className="group relative h-[62svh] overflow-hidden lg:absolute lg:inset-y-0 lg:h-auto lg:w-1/2" style={{ [inverse ? 'right' : 'left']: 0 }}>
+        <div className={`sp-photo-pere h-full w-full ${inverse ? 'sp-vers-gauche' : 'sp-vers-droite'}`}>
+          {c.image && <img src={c.image} alt={c.noms} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-[1.6s] ease-out group-hover:scale-[1.04]" />}
+        </div>
+        <div className="sp-morph-halo pointer-events-none absolute -bottom-24 left-1/3 hidden lg:block h-72 w-72 bg-[#8b3a91]/35 blur-2xl" aria-hidden="true" />
+      </Reveal>
+      <div className={`relative -mt-24 px-5 pb-6 sm:px-10 lg:mt-0 lg:py-24 ${inverse ? 'lg:pl-16 lg:pr-20 xl:pl-24' : 'lg:col-start-2 lg:pl-20 lg:pr-16 xl:pr-24'}`}>
+        {c.role && <Reveal de={cote}><p className="text-sm font-semibold uppercase tracking-[.18em] text-[#d9b6e6]">{c.role}</p></Reveal>}
+        <Reveal de={cote} delai={120}><h3 className="mt-4 text-[36px] font-semibold leading-[1.05] tracking-[-0.02em] text-white sm:text-5xl lg:text-[60px]">{c.noms}</h3></Reveal>
+        <Reveal de={cote} delai={220}><span className="mt-7 block h-[3px] w-16 rounded bg-[#c99be0]" /></Reveal>
+        <Reveal de={cote} delai={320}><p className="mt-7 max-w-xl whitespace-pre-line text-lg leading-relaxed text-white/75">{c.description}</p></Reveal>
+      </div>
     </div>
   );
 }
@@ -173,18 +151,18 @@ function Leaders({ leaders }) {
   });
   let n = 0;
   return (
-    <section className="relative overflow-hidden bg-[#fbf8fb] py-24 sm:py-32">
-      <div className="pointer-events-none absolute -right-40 top-20 h-[520px] w-[520px] rounded-full bg-[#56195b]/[.06] blur-3xl" />
-      <div className="relative mx-auto max-w-7xl space-y-24 px-4 sm:space-y-32 sm:px-6">
+    <section className="relative overflow-hidden bg-[#1d1415] py-20 sm:py-28" data-testid="site-leaders">
+      <div className="pointer-events-none absolute -right-40 top-1/3 h-[620px] w-[620px] rounded-full bg-[#56195b]/35 blur-3xl" />
+      <div className="relative space-y-20 sm:space-y-28">
         {groupes.map((g) => (
           <div key={g.nom || 'groupe'}>
             {g.nom && (
-              <Reveal className="mb-12 flex items-center gap-5">
-                <span className="text-sm font-semibold uppercase tracking-[.22em] text-[#56195b]">{g.nom}</span>
-                <span className="h-px flex-1 bg-[#56195b]/15" />
+              <Reveal className="mx-auto mb-10 flex max-w-[1440px] items-center gap-5 px-5 sm:px-10 lg:px-16">
+                <span className="text-sm font-semibold uppercase tracking-[.22em] text-[#d9b6e6]">{g.nom}</span>
+                <span className="h-px flex-1 bg-white/15" />
               </Reveal>
             )}
-            <div className="space-y-24 sm:space-y-32">
+            <div className="space-y-16 sm:space-y-24">
               {g.liste.map((c) => { n += 1; return <Couple key={c.id || c.noms} c={c} inverse={n % 2 === 0} />; })}
             </div>
           </div>

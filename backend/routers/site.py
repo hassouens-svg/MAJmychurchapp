@@ -137,6 +137,24 @@ DEFAUT: Dict[str, Any] = {
             "cta_texte": "Contactez-nous pour découvrir le département qui vous correspond.",
             "telephone": "+33 6 50 60 71 33",
         },
+        "competences": {
+            "titre": "Nos compétences", "sur": "Des professionnels à votre écoute",
+            "accroche": "Quel que soit votre besoin, des professionnels de l'église sont là pour vous aider et vous écouter.",
+            "texte": (
+                "L'église regorge de talents. « Nos compétences » rassemble les métiers, les études et les savoir-faire "
+                "des membres d'Impact Centre Chrétien : un étudiant y trouve quelqu'un de son domaine pour être conseillé, "
+                "une famille trouve un artisan de confiance, et chacun sait vers qui se tourner. "
+                "Vous avez une compétence à partager ? Ajoutez votre fiche en quelques minutes."),
+            "image": "/site/assemblee.webp", "noir_blanc": False,
+            "points": [
+                {"titre": "Trouver", "texte": "Cherchez un métier ou un domaine : santé, droit, bâtiment, numérique…"},
+                {"titre": "Contacter", "texte": "Appelez ou écrivez directement aux personnes qui l'ont accepté."},
+                {"titre": "Partager", "texte": "Ajoutez vos compétences pour servir à votre tour."},
+            ],
+            "cta_titre": "Vous avez une compétence à partager ?",
+            "cta_texte": "Rejoignez l'annuaire : votre fiche apparaît dès l'envoi, et vous choisissez si votre contact est visible.",
+            "telephone": "+33 6 50 60 71 33",
+        },
     },
     "formations": {
         "titre": "Nos formations",
@@ -352,3 +370,34 @@ async def envoyer_image(i: NouvelleImage, _: dict = Depends(hyper)):
             "cree_le": datetime.now(timezone.utc).isoformat(),
         })
     return {"url": f"/api/site/images/{iid}"}
+
+
+# --------------------------------------------------------------------------- Nos compétences (Matrice) : modération
+
+class _Visible(BaseModel):
+    visible: bool
+
+
+@router.get("/hyper/site/competences")
+async def competences_liste(_: dict = Depends(hyper)):
+    docs = await db.competences.find({}, {"_id": 0, "photo": 0}).to_list(5000)
+    docs.sort(key=lambda d: d.get("created_at") or "", reverse=True)
+    return docs
+
+
+@router.put("/hyper/site/competences/{cid}/visibilite")
+async def competences_visibilite(cid: str, v: _Visible, _: dict = Depends(hyper)):
+    if not await db.competences.find_one({"id": cid}, {"_id": 0, "id": 1}):
+        raise HTTPException(status_code=404, detail="Fiche introuvable.")
+    await db.competences.update_one({"id": cid}, {"$set": {"visible": v.visible}})
+    await _noter("competence_visibilite", fiche=cid, visible=v.visible)
+    return {"ok": True}
+
+
+@router.delete("/hyper/site/competences/{cid}")
+async def competences_supprimer(cid: str, _: dict = Depends(hyper)):
+    if not await db.competences.find_one({"id": cid}, {"_id": 0, "id": 1}):
+        raise HTTPException(status_code=404, detail="Fiche introuvable.")
+    await db.competences.delete_one({"id": cid})
+    await _noter("competence_supprimee", fiche=cid)
+    return {"ok": True}

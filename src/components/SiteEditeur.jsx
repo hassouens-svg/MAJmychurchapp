@@ -155,6 +155,45 @@ function CodeQR({ chemin, nom }) {
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'].map((j) => [j, j[0].toUpperCase() + j.slice(1)]);
 
+/** Fiches de la Matrice de compétence affichées sur « Nos compétences » : masquer ou supprimer. */
+function FichesCompetences({ appel }) {
+  const [fiches, setFiches] = useState(null);
+  const [q, setQ] = useState('');
+  const charger = () => appel('/site/competences').then(setFiches).catch((e) => toast.error(e.message));
+  useEffect(() => { charger(); }, []);
+  const visibilite = async (f) => {
+    try { await appel(`/site/competences/${f.id}/visibilite`, { method: 'PUT', body: JSON.stringify({ visible: !f.visible }) }); setFiches((l) => l.map((x) => (x.id === f.id ? { ...x, visible: !f.visible } : x))); } catch (e) { toast.error(e.message); }
+  };
+  const supprimer = async (f) => {
+    if (!window.confirm(`Supprimer définitivement la fiche de ${f.prenom} ${f.nom} ?`)) return;
+    try { await appel(`/site/competences/${f.id}`, { method: 'DELETE' }); setFiches((l) => l.filter((x) => x.id !== f.id)); toast.success('Fiche supprimée.'); } catch (e) { toast.error(e.message); }
+  };
+  const t = q.trim().toLowerCase();
+  const liste = (fiches || []).filter((f) => !t || `${f.prenom} ${f.nom} ${f.metier} ${f.ville}`.toLowerCase().includes(t));
+  return (
+    <div className="rounded-xl border border-slate-200 p-4" data-testid="hyper-fiches-competences">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-slate-800">Fiches de l'annuaire {fiches && <span className="font-normal text-slate-500">({fiches.length})</span>}</p>
+        <input className={`${champ} max-w-xs`} placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      {!fiches ? <p className="mt-3 text-sm text-slate-500">Chargement…</p> : !liste.length ? <p className="mt-3 text-sm text-slate-500">Aucune fiche.</p> : (
+        <ul className="mt-3 max-h-[420px] divide-y divide-slate-100 overflow-y-auto">
+          {liste.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
+              <div className="min-w-0 flex-1">
+                <p className={`font-medium ${f.visible ? 'text-slate-900' : 'text-slate-400 line-through'}`}>{f.prenom} {f.nom}</p>
+                <p className="text-xs text-slate-500">{[f.metier, f.domaine, f.ville, f.source === 'stars' ? 'via STARS' : null].filter(Boolean).join(' · ')}</p>
+              </div>
+              <label className="flex items-center gap-2 text-xs text-slate-600"><Switch checked={!!f.visible} onCheckedChange={() => visibilite(f)} />Visible</label>
+              <Button type="button" variant="ghost" size="sm" className="text-red-600" onClick={() => supprimer(f)} aria-label="Supprimer"><Trash2 className="h-4 w-4" /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function SiteEditeur({ appel }) {
   const [c, setC] = useState(null);
   const [modifie, setModifie] = useState(false);
@@ -247,8 +286,8 @@ export default function SiteEditeur({ appel }) {
 
       <Bloc titre="Pères spirituels et bergers" description="Photo et description, en alternance gauche-droite. Le « groupe » sert de titre de section.">
         <ListeEditeur items={c.leaders} onChange={(v) => maj('leaders', v)} appel={appel} ajouter="Ajouter un couple" image={{ k: 'image', label: 'Photo' }}
-          nouveau={{ groupe: 'Nos bergers en BFC', noms: '', role: '', fond: 'clair', description: '', image: '' }}
-          champs={[{ k: 'groupe', label: 'Groupe (titre de section)' }, { k: 'noms', label: 'Noms' }, { k: 'role', label: 'Rôle' }, { k: 'fond', label: 'Fond', options: [['clair', 'Clair'], ['sombre', 'Sombre (photo sur fond noir)']] }, { k: 'description', label: 'Description', type: 'zone', haut: true }]} />
+          nouveau={{ groupe: 'Nos bergers en BFC', noms: '', role: '', description: '', image: '' }}
+          champs={[{ k: 'groupe', label: 'Groupe (titre de section)' }, { k: 'noms', label: 'Noms' }, { k: 'role', label: 'Rôle' }, { k: 'description', label: 'Description', type: 'zone', haut: true }]} />
       </Bloc>
 
       <Bloc titre="Vision" description="Ajoutez une image si votre vision est sous forme d'affiche.">
@@ -270,7 +309,7 @@ export default function SiteEditeur({ appel }) {
           champs={[{ k: 'titre', label: 'Titre', large: true }, { k: 'texte', label: 'Texte', type: 'zone' }]} />
       </Bloc>
 
-      {[['fdd', 'Page Familles de disciples', '/site/familles-de-disciples'], ['fi', "Page Familles d'Impact", '/site/familles-impact'], ['stars', 'Page STARS', '/site/stars']].map(([cle, titre, chemin]) => {
+      {[['fdd', 'Page Familles de disciples', '/site/familles-de-disciples'], ['fi', "Page Familles d'Impact", '/site/familles-impact'], ['stars', 'Page STARS', '/site/stars'], ['competences', 'Page Nos compétences (Matrice)', '/site/competences']].map(([cle, titre, chemin]) => {
         const p = c.pages?.[cle] || {};
         const m = majPage(cle);
         return (
@@ -284,10 +323,10 @@ export default function SiteEditeur({ appel }) {
                 </div>
                 <Champ label="Accroche"><textarea className={zone} value={p.accroche || ''} onChange={(e) => m('accroche', e.target.value)} /></Champ>
                 <Champ label="Présentation"><textarea className={`${zone} min-h-[140px]`} value={p.texte || ''} onChange={(e) => m('texte', e.target.value)} /></Champ>
-                <div className="grid gap-4 sm:grid-cols-[120px_1fr]">
+                {cle !== 'competences' && <div className="grid gap-4 sm:grid-cols-[120px_1fr]">
                   <Champ label="Chiffre clé"><input className={champ} value={p.chiffre || ''} onChange={(e) => m('chiffre', e.target.value)} placeholder="ex. 5" /></Champ>
                   <Champ label="Libellé du chiffre"><input className={champ} value={p.chiffre_libelle || ''} onChange={(e) => m('chiffre_libelle', e.target.value)} /></Champ>
-                </div>
+                </div>}
               </div>
               <div className="space-y-3">
                 <ChampImage label="Photo du bandeau" valeur={p.image} onChange={(v) => m('image', v)} appel={appel} />
@@ -300,7 +339,7 @@ export default function SiteEditeur({ appel }) {
               <label className="flex items-start gap-2 text-sm"><Switch checked={p.details_complets !== false} onCheckedChange={(v) => m('details_complets', v)} />
                 <span>Carte détaillée : position exacte des maisons, adresse, photos et pilotes avec leur téléphone (comme « Trouver ma FI »). Sinon, position approximative sans adresse.</span></label>
             )}
-            {cle !== 'fi' && (
+            {cle !== 'fi' && cle !== 'competences' && (
               <div>
                 <p className="mb-2 text-xs font-medium text-slate-600">Photos de la page</p>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -320,6 +359,7 @@ export default function SiteEditeur({ appel }) {
               <Champ label="Numéro à contacter"><input className={champ} value={p.telephone || ''} onChange={(e) => m('telephone', e.target.value)} /></Champ>
               <Champ label="Appel à l'action : texte" className="sm:col-span-2"><textarea className={zone} value={p.cta_texte || ''} onChange={(e) => m('cta_texte', e.target.value)} /></Champ>
             </div>
+            {cle === 'competences' && <FichesCompetences appel={appel} />}
           </Bloc>
         );
       })}

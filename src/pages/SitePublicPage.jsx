@@ -5,6 +5,7 @@ import { Curseur, POLICE, STYLES, chargerPolice, useSite } from '../site/commun'
 import { Entete, PiedDePage } from '../site/Cadre';
 import Accueil from '../site/Accueil';
 import Extensions from '../site/Extensions';
+import PageCompetences from '../site/Competences';
 import { PageFamillesImpact, PageFormations, PageThematique } from '../site/Pages';
 
 /**
@@ -17,6 +18,7 @@ const TITRES = {
   '/site/familles-impact': (s) => s.pages?.fi?.titre,
   '/site/stars': (s) => s.pages?.stars?.titre,
   '/site/formations': (s) => s.formations?.titre,
+  '/site/competences': (s) => s.pages?.competences?.titre,
   '/site/extensions': (s) => s.expansions_titre,
 };
 
@@ -26,6 +28,7 @@ function Contenu({ site, pathname }) {
     case '/site/familles-impact': return <PageFamillesImpact p={site.pages?.fi} />;
     case '/site/stars': return <PageThematique p={site.pages?.stars} sombre />;
     case '/site/formations': return <PageFormations f={site.formations} image={site.galerie?.[0] || site.hero?.image} />;
+    case '/site/competences': return <PageCompetences p={site.pages?.competences} />;
     case '/site/extensions': return <Extensions site={site} />;
     default: return <Accueil site={site} />;
   }

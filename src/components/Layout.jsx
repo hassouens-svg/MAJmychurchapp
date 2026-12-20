@@ -244,7 +244,7 @@ const Layout = ({ children }) => {
       ? menuAccesVille(user, location.pathname)
       : groupBySection(filterNavItems(buildNavItems(user), user, activeDepartment)))
       // Modules désactivés pour cette église : leurs pages disparaissent du menu
-      .map((g) => ({ ...g, items: g.items.filter((i) => moduleActif(eglise, moduleDeLaPage(i.path)) && !(i.path === '/import-donnees' && eglise && !eglise.principale)) }))
+      .map((g) => ({ ...g, items: g.items.filter((i) => moduleActif(eglise, moduleDeLaPage(i.path)) && !(i.path === '/import-donnees' && eglise && !eglise.principale) && !(i.path === '/matrice-competences/gestion' && eglise?.principale)) }))
       .filter((g) => g.items.length),
     [user?.role, user?.city, user?.assigned_fi_id, user?.acces, activeDepartment, location.pathname, eglise]
   );

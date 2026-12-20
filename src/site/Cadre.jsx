@@ -11,6 +11,7 @@ export const MENU = [
   { to: '/site/familles-impact', l: "Familles d'Impact", img: (s) => s.pages?.fi?.image },
   { to: '/site/stars', l: 'STARS', img: (s) => s.pages?.stars?.image },
   { to: '/site/formations', l: 'Nos formations', img: (s) => s.bienvenue?.image },
+  { to: '/site/competences', l: 'Nos compétences', img: (s) => s.pages?.competences?.image },
   { to: '/site/extensions', l: 'Nos extensions', img: (s) => s.expansions?.[0]?.affiche },
 ];
 

@@ -78,7 +78,8 @@ const HomePage = () => {
     // Accès ville : modules uniquement ; le tableau de bord passe par « Accès Bergers d'Église » avec un compte
   ].filter((d) => !(villeAcces && !compte && d.id === 'tableau-de-bord'))
     // Modules désactivés pour cette église (espace Hyper Admin)
-    .filter((d) => moduleActif(eglise, { accueil: 'accueil', matrice: 'matrice' }[d.id] || d.id));
+    .filter((d) => moduleActif(eglise, { accueil: 'accueil', matrice: 'matrice' }[d.id] || d.id))
+    .filter((d) => !(d.id === 'matrice' && eglise?.principale)); // l'église mère : sur le site public (Nos compétences)
 
   return (
     <div className="flex min-h-screen flex-col bg-[linear-gradient(135deg,#25368a_0%,#2f3590_45%,#4b2a8c_100%)] text-white">

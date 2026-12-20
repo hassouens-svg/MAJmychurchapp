@@ -6,6 +6,7 @@ import CompteRequis, { ROLES } from './components/CompteRequis';
 import RoleHome from './components/RoleHome';
 import AccessGate from './components/AccessGate';
 import { SuiviUsage } from './lib/usage';
+import { codePublic, codeSession } from './lib/eglise';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 /** Une fois connecté au compte superadmin, retour à l'accueil (boutons d'administration en haut). */
@@ -87,6 +88,12 @@ const PresenceCultePage = lazy(() => import('./pages/PresenceCultePage'));
 const MyPresentsPage = lazy(() => import('./pages/MyPresentsPage'));
 // Module MPI (Ministère de la Prière et de l'Intercession)
 const MPIPage = lazy(() => import('./pages/MPIPage'));
+
+/** Pages publiques de la Matrice : pour l'église mère, elles sont sur le site public (« Nos compétences »). */
+function VersSiteSiOrigine({ cible, children }) {
+  if (codeSession() || codePublic()) return children;
+  return <Navigate to={cible} replace />;
+}
 
 function App() {
   // Hide splash screen when app is mounted
@@ -198,8 +205,8 @@ function App() {
           <Route path="/emails" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="E-mails automatiques"><EmailsPage /></CompteRequis>} />
           <Route path="/utilisation" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Utilisation de l'application"><UtilisationPage /></CompteRequis>} />
           <Route path="/fideles" element={<CompteRequis roles={ROLES.BERGERS} titre="Base des fidèles"><FidelesPage /></CompteRequis>} />
-          <Route path="/matrice-competences" element={<MatriceCompetencesPage />} />
-          <Route path="/matrice-competences/ajouter" element={<MatriceFormulairePage />} />
+          <Route path="/matrice-competences" element={<VersSiteSiOrigine cible="/site/competences"><MatriceCompetencesPage /></VersSiteSiOrigine>} />
+          <Route path="/matrice-competences/ajouter" element={<VersSiteSiOrigine cible="/site/competences#ajouter"><MatriceFormulairePage /></VersSiteSiOrigine>} />
           <Route path="/matrice-competences/gestion" element={<CompteRequis roles={ROLES.BERGERS} titre="Gestion de la Matrice de compétence"><MatriceGestionPage /></CompteRequis>} />
           <Route path="/journaux" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Journaux"><JournauxPage /></CompteRequis>} />
           <Route path="/espace-superadmin" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Espace superadmin"><EspaceSuperadmin /></CompteRequis>} />
