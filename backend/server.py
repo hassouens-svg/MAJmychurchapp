@@ -181,6 +181,8 @@ from routers.site import router as site_router
 api_router.include_router(site_router)
 from routers.lettre import router as lettre_router
 api_router.include_router(lettre_router)
+from routers.hyper_import import router as hyper_import_router
+api_router.include_router(hyper_import_router)
 from routers.hyper import router as hyper_router
 api_router.include_router(hyper_router)
 from routers.evenements import router as evenements_router

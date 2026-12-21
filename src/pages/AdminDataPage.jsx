@@ -202,91 +202,18 @@ const AdminDataPage = () => {
           </CardContent>
         </Card>
 
-        {/* Import Card */}
+        {/* Import : désactivé ici (il effaçait les données) — import sûr dans l'espace Hyper Admin */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Upload className="h-5 w-5" />
-              Importer les Données
+              Importer des données
             </CardTitle>
             <CardDescription>
-              Importez les données depuis un fichier JSON exporté précédemment. Cette opération remplacera ou fusionnera les données existantes.
+              L'import se fait désormais depuis l'espace Hyper Admin, onglet « Import de données ». Il ajoute les nouvelles fiches
+              et complète les champs vides, sans jamais effacer ni écraser ce qui existe.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div>
-                <label htmlFor="file-input" className="block text-sm font-medium text-gray-700 mb-2">
-                  Sélectionner un fichier JSON
-                </label>
-                <input
-                  id="file-input"
-                  type="file"
-                  accept=".json"
-                  onChange={handleFileChange}
-                  className="block w-full text-sm text-gray-500
-                    file:mr-4 file:py-2 file:px-4
-                    file:rounded-md file:border-0
-                    file:text-sm file:font-semibold
-                    file:bg-blue-50 file:text-blue-700
-                    hover:file:bg-blue-100
-                    cursor-pointer"
-                  disabled={importLoading}
-                />
-                {selectedFile && (
-                  <p className="text-sm text-green-600 mt-2">
-                    ✓ Fichier sélectionné : {selectedFile.name}
-                  </p>
-                )}
-              </div>
-              
-              <Button
-                onClick={handleImport}
-                disabled={!selectedFile || importLoading}
-                className="w-full sm:w-auto"
-                variant={selectedFile ? 'default' : 'secondary'}
-              >
-                {importLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Import en cours...
-                  </>
-                ) : (
-                  <>
-                    <Upload className="mr-2 h-4 w-4" />
-                    Importer les données
-                  </>
-                )}
-              </Button>
-
-              <Alert className="border-yellow-500 bg-yellow-50">
-                <AlertCircle className="h-5 w-5 text-yellow-600" />
-                <AlertDescription className="text-yellow-800">
-                  <strong>Attention :</strong> L'import peut prendre plusieurs minutes selon la taille des données. 
-                  Les données existantes avec le même ID seront remplacées.
-                </AlertDescription>
-              </Alert>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Instructions */}
-        <Card className="mt-6 bg-blue-50 border-blue-200">
-          <CardHeader>
-            <CardTitle className="text-blue-900">Guide d'utilisation</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-blue-800 space-y-2">
-            <p><strong>Migration Preview → Production :</strong></p>
-            <ol className="list-decimal list-inside space-y-1 ml-2">
-              <li>Connectez-vous à l'environnement <strong>preview</strong> en tant que Super Admin</li>
-              <li>Accédez à cette page et cliquez sur "Exporter toutes les données"</li>
-              <li>Téléchargez le fichier JSON généré</li>
-              <li>Connectez-vous à l'environnement <strong>production</strong> en tant que Super Admin</li>
-              <li>Accédez à cette page et sélectionnez le fichier JSON téléchargé</li>
-              <li>Cliquez sur "Importer les données" et attendez la confirmation</li>
-            </ol>
-            <p className="mt-3"><strong>Note :</strong> Assurez-vous d'avoir une sauvegarde avant d'importer des données en production.</p>
-          </CardContent>
         </Card>
       </div>
     </Layout>

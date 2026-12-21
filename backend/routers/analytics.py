@@ -952,7 +952,10 @@ async def import_all_data(data: dict, current_user: dict = Depends(get_current_u
     """Import all database data - Super Admin only"""
     if current_user["role"] != "super_admin":
         raise HTTPException(status_code=403, detail="Super admin only")
-    
+    # Cet import effaçait toutes les données avant de les remplacer : il est désactivé.
+    # L'import sûr (ajoute et complète, n'efface rien) se fait depuis l'espace Hyper Admin.
+    raise HTTPException(status_code=410, detail="Import désactivé ici : il effaçait les données existantes. Utilisez l'import sûr de l'espace Hyper Admin.")
+
     try:
         # Clear existing data
         await db.cities.delete_many({})
