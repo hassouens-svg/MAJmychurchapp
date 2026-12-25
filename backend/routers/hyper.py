@@ -32,8 +32,8 @@ from utils.eglises import (
 
 router = APIRouter()
 SESSION_HYPER_MS = 8 * 3600 * 1000
-ROLES = ["super_admin", "pasteur", "responsable_eglise", "accueil", "promotions", "superviseur_promos", "responsable_promo",
-         "referent", "superviseur_fi", "responsable_secteur", "pilote_fi", "responsable_evangelisation", "respo_departement", "star"]
+# Comptes Administrateur d'une église ; les autres accès sont des Key Users et des STARS (routers/acces.py)
+ROLES = ["super_admin", "pasteur"]
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -56,11 +56,31 @@ class Connexion(BaseModel):
     mot_de_passe: str
 
 
+def identifiants_hyper(email: str, mot_de_passe: str) -> bool:
+    attendu, empreinte = (os.environ.get("HYPER_EMAIL") or "").strip().lower(), os.environ.get("HYPER_PASSWORD_HASH") or ""
+    ok = bool(attendu and empreinte) and hmac.compare_digest((email or "").strip().lower(), attendu)
+    return verify_password(mot_de_passe, empreinte) if ok else False
+
+
+def _session_gestion(code: str = PRINCIPALE) -> str:
+    """Espace Gestion : session « Administrateur » d'une église (toutes les villes, tous les tableaux de bord)."""
+    session = {"k": "session", "s": "complet", "h": 1, "exp": int(time.time() * 1000) + SESSION_HYPER_MS}
+    if code != PRINCIPALE:
+        session["t"] = code
+    return sign_gate(session)
+
+
+async def sessions_hyper() -> dict:
+    """Connexion de l'Hyper Admin depuis la page d'accès de l'application : il choisit son espace."""
+    await _noter("connexion", depuis="page_acces")
+    return {"hyper": True,
+            "token_technique": sign_gate({"k": "hyper", "exp": int(time.time() * 1000) + SESSION_HYPER_MS}),
+            "token_gestion": _session_gestion()}
+
+
 @router.post("/hyper/connexion")
 async def connexion(c: Connexion):
-    attendu, empreinte = (os.environ.get("HYPER_EMAIL") or "").strip().lower(), os.environ.get("HYPER_PASSWORD_HASH") or ""
-    ok = bool(attendu and empreinte) and hmac.compare_digest(c.email.strip().lower(), attendu)
-    ok = verify_password(c.mot_de_passe, empreinte) if ok else False
+    ok = identifiants_hyper(c.email, c.mot_de_passe)
     if not ok:
         await _noter("connexion_refusee")
         await asyncio.sleep(1)
@@ -264,11 +284,82 @@ async def ouvrir(code: str, _: dict = Depends(hyper)):
     fiche = await lire_eglise(code)
     if code != PRINCIPALE and not fiche:
         raise HTTPException(status_code=404, detail="Église introuvable.")
-    session = {"k": "session", "s": "complet", "h": 1, "exp": int(time.time() * 1000) + SESSION_HYPER_MS}
-    if code != PRINCIPALE:
-        session["t"] = code
     await _noter("ouverture_eglise", code=code)
-    return {"token": sign_gate(session)}
+    return {"token": _session_gestion(code)}
+
+
+# ---------------------------------------------------------------- accès Key User / STARS de chaque église
+
+from routers import acces as _acces  # noqa: E402
+
+
+async def _nom(code: str) -> str:
+    return ((await lire_eglise(code)) or {}).get("nom") or ("ICC BFC-Italie" if code == PRINCIPALE else code)
+
+
+@router.get("/hyper/eglises/{code}/acces")
+async def acces_eglise(code: str, _: dict = Depends(hyper)):
+    await _verifier_eglise(code)
+    async with espace(code):
+        return {"comptes": await _acces.lister(), "villes": await _acces._villes()}
+
+
+@router.post("/hyper/eglises/{code}/acces")
+async def creer_acces(code: str, n: _acces.NouvelAcces, _: dict = Depends(hyper)):
+    await _verifier_eglise(code)
+    nom = await _nom(code)
+    async with espace(code):
+        r = await _acces.creer(n, None, "Hyper Admin", nom)
+    await _noter("creation_acces", code=code, niveau=n.niveau)
+    return r
+
+
+@router.put("/hyper/eglises/{code}/acces/{aid}")
+async def maj_acces(code: str, aid: str, m: _acces.MajAcces, _: dict = Depends(hyper)):
+    await _verifier_eglise(code)
+    async with espace(code):
+        return await _acces.modifier(aid, m, None)
+
+
+@router.post("/hyper/eglises/{code}/acces/{aid}/mot-de-passe")
+async def mdp_acces(code: str, aid: str, _: dict = Depends(hyper)):
+    await _verifier_eglise(code)
+    nom = await _nom(code)
+    async with espace(code):
+        r = await _acces.nouveau_mot_de_passe(aid, None, nom)
+    await _noter("nouveau_mot_de_passe", code=code)
+    return r
+
+
+@router.delete("/hyper/eglises/{code}/acces/{aid}")
+async def supprimer_acces(code: str, aid: str, _: dict = Depends(hyper)):
+    await _verifier_eglise(code)
+    async with espace(code):
+        r = await _acces.supprimer(aid, None)
+    await _noter("suppression_acces", code=code)
+    return r
+
+
+class AccesPartages(BaseModel):
+    complet: bool
+    ville: bool
+
+
+@router.get("/hyper/acces-partages")
+async def lire_acces_partages(_: dict = Depends(hyper)):
+    from utils.niveaux import acces_partages
+    return await acces_partages()
+
+
+@router.put("/hyper/acces-partages")
+async def ecrire_acces_partages(a: AccesPartages, _: dict = Depends(hyper)):
+    async with registre():
+        if await db.parametres.find_one({"id": "acces_partages"}, {"_id": 0, "id": 1}):
+            await db.parametres.update_one({"id": "acces_partages"}, {"$set": {"complet": a.complet, "ville": a.ville}})
+        else:
+            await db.parametres.insert_one({"id": "acces_partages", "complet": a.complet, "ville": a.ville})
+    await _noter("acces_partages", complet=a.complet, ville=a.ville)
+    return {"ok": True}
 
 
 @router.get("/eglise")

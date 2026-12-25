@@ -1,6 +1,9 @@
 import React, { lazy, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { closeSession, isGateOpen, needsCityChoice, verifySession } from '../lib/session';
+import { moduleDeLaPage } from '../lib/eglise';
+import { moduleOuvert } from '../lib/niveaux';
+import { HorsAcces } from './CompteRequis';
 
 const GatePage = lazy(() => import('../pages/GatePage'));
 const ChoixVillePage = lazy(() => import('../pages/ChoixVillePage'));
@@ -20,6 +23,8 @@ export default function AccessGate({ children }) {
 
   if (estPublic(pathname)) return children;
   if (open && needsCityChoice()) return <ChoixVillePage />;
+  // Accès STARS : les pages des modules qui ne lui sont pas attribués restent fermées
+  if (open && !moduleOuvert(moduleDeLaPage(pathname))) return <HorsAcces titre="Module non compris dans votre accès" />;
   if (open) return children;
   return <GatePage onOpen={() => setOpen(true)} />;
 }

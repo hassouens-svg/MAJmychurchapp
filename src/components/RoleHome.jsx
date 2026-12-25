@@ -5,6 +5,7 @@ import { getUser } from '../utils/api';
 /** Page d'arrivée selon le rôle (remplace l'ancien « Dashboard Bergerie »). */
 export const homePathFor = (user) => {
   if (!user) return '/login';
+  if (user.niveau) return '/'; // Key User et STARS : l'accueil liste leurs modules
   const city = user.city ? `/${encodeURIComponent(user.city)}` : '';
   switch (user.role) {
     case 'super_admin': case 'pasteur': case 'responsable_eglise': return '/tableau-de-bord';

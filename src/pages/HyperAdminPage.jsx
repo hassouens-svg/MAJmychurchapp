@@ -10,12 +10,13 @@ import { openLoginSession } from '../lib/session';
 import { getRoleLabel } from '../lib/roles';
 import ImportDonnees from '../components/ImportDonnees';
 import SiteEditeur from '../components/SiteEditeur';
+import GestionAcces from '../components/GestionAcces';
 
 const API = import.meta.env.VITE_BACKEND_URL || '';
 const CLE = 'hyper_token';
 const lireJeton = () => { try { return sessionStorage.getItem(CLE); } catch { return null; } };
-const ROLES = ['super_admin', 'pasteur', 'responsable_eglise', 'accueil', 'promotions', 'superviseur_promos', 'responsable_promo', 'referent',
-  'superviseur_fi', 'responsable_secteur', 'pilote_fi', 'responsable_evangelisation', 'respo_departement', 'star'];
+// Comptes Administrateur d'une église (les autres accès sont des Key Users et des STARS)
+const ROLES = ['super_admin', 'pasteur'];
 const champ = 'h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15';
 
 async function appel(chemin, options = {}) {
@@ -143,7 +144,7 @@ function ComptesEglise({ eglise, comptes, onChange }) {
         </table>
       </div>
       <form onSubmit={ajouter} className="grid gap-2 rounded-lg border bg-slate-50 p-3 sm:grid-cols-2">
-        <p className="text-sm font-semibold sm:col-span-2">Ajouter un compte</p>
+        <p className="text-sm font-semibold sm:col-span-2">Ajouter un compte Administrateur</p>
         <input className={champ} placeholder="Identifiant (e-mail)" value={f.identifiant} onChange={(e) => setF({ ...f, identifiant: e.target.value })} />
         <input className={champ} placeholder="Mot de passe (8 caractères min.)" value={f.mot_de_passe} onChange={(e) => setF({ ...f, mot_de_passe: e.target.value })} />
         <select className={champ} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{ROLES.map((r) => <option key={r} value={r}>{getRoleLabel(r)}</option>)}</select>
@@ -192,7 +193,7 @@ function CouplageMec({ e, mec, onMaj }) {
   );
 }
 
-function CarteEglise({ e, modules, mec, onMaj, onComptes, onOuvrir }) {
+function CarteEglise({ e, modules, mec, onMaj, onComptes, onOuvrir, onAcces }) {
   const off = e.modules_off || [];
   const basculer = (id, actif) => onMaj(e, { modules_off: actif ? off.filter((x) => x !== id) : [...off, id] }, actif ? 'Module activé.' : 'Module désactivé.');
   return (
@@ -207,6 +208,7 @@ function CarteEglise({ e, modules, mec, onMaj, onComptes, onOuvrir }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => onOuvrir(e)} disabled={e.actif === false} data-testid={`ouvrir-${e.id}`}><Eye className="mr-1.5 h-4 w-4" />Ouvrir l'espace</Button>
+          <Button size="sm" variant="outline" onClick={() => onAcces(e)} data-testid={`acces-${e.id}`}><KeyRound className="mr-1.5 h-4 w-4" />Key Users et STARS</Button>
           <Button size="sm" variant="outline" onClick={() => onComptes(e)}><Users className="mr-1.5 h-4 w-4" />Comptes</Button>
           {!e.principale && (
             <Button size="sm" variant="outline" className={e.actif === false ? 'text-emerald-700' : 'text-red-600'}
@@ -241,6 +243,48 @@ function CarteEglise({ e, modules, mec, onMaj, onComptes, onOuvrir }) {
   );
 }
 
+function AccesEglise({ eglise }) {
+  const api = useMemo(() => {
+    const b = `/eglises/${eglise.id}/acces`;
+    return {
+      liste: () => appel(b),
+      creer: (corps) => appel(b, { method: 'POST', body: JSON.stringify(corps) }),
+      maj: (id, corps) => appel(`${b}/${id}`, { method: 'PUT', body: JSON.stringify(corps) }),
+      mdp: (id) => appel(`${b}/${id}/mot-de-passe`, { method: 'POST' }),
+      supprimer: (id) => appel(`${b}/${id}`, { method: 'DELETE' }),
+    };
+  }, [eglise.id]);
+  return <GestionAcces api={api} />;
+}
+
+/** Accès communs de la page de connexion (Administrateur commun, accès ville commun) : à couper une fois les Key Users créés. */
+function AccesCommuns() {
+  const [r, setR] = useState(null);
+  useEffect(() => { appel('/acces-partages').then(setR).catch(() => {}); }, []);
+  if (!r) return null;
+  const changer = async (cle, v) => {
+    if (!v && !window.confirm(cle === 'complet'
+      ? "Couper l'accès Administrateur commun ? Il ne fonctionnera plus. Vous gardez l'Espace Gestion avec vos identifiants Hyper Admin."
+      : "Couper l'accès ville commun ? Chaque personne devra utiliser son accès Key User ou STARS.")) return;
+    const n = { ...r, [cle]: v };
+    try { await appel('/acces-partages', { method: 'PUT', body: JSON.stringify(n) }); setR(n); toast.success(v ? 'Accès rouvert.' : 'Accès coupé.'); } catch (e) { toast.error(e.message); }
+  };
+  return (
+    <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4" data-testid="acces-communs">
+      <p className="text-sm font-semibold text-slate-900">Accès communs de la page de connexion</p>
+      <p className="mt-0.5 text-sm text-slate-600">Gardez-les le temps de créer les Key Users, puis coupez-les : chacun se connecte alors avec son propre accès.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {[['complet', 'Administrateur commun (accès complet)'], ['ville', 'Accès ville commun']].map(([cle, l]) => (
+          <label key={cle} className="flex items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-sm">
+            <span className={r[cle] ? 'text-slate-800' : 'text-slate-400'}>{l}<span className="ml-2 text-xs">{r[cle] ? 'ouvert' : 'coupé'}</span></span>
+            <Switch checked={r[cle]} onCheckedChange={(v) => changer(cle, v)} aria-label={l} data-testid={`acces-commun-${cle}`} />
+          </label>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Espace Hyper Admin : toutes les églises de la plateforme, leurs comptes et leurs modules. */
 export default function HyperAdminPage() {
   const connecte = !!lireJeton();
@@ -253,6 +297,7 @@ export default function HyperAdminPage() {
   const [recharge, setRecharge] = useState(0);
   const [creation, setCreation] = useState(false);
   const [comptesDe, setComptesDe] = useState(null);
+  const [accesDe, setAccesDe] = useState(null);
   const [q, setQ] = useState('');
 
   useEffect(() => {
@@ -306,8 +351,9 @@ export default function HyperAdminPage() {
               <p className="text-sm text-slate-600">Chaque église a ses propres données, comptes et modules. Les données d'ICC BFC-Italie restent telles quelles.</p>
               <Button onClick={() => setCreation(true)} data-testid="nouvelle-eglise"><Plus className="mr-1.5 h-4 w-4" />Nouvelle église</Button>
             </div>
+            <AccesCommuns />
             {!eglises && <div className="h-64 animate-pulse rounded-2xl bg-white" />}
-            {eglises?.map((e) => <CarteEglise key={e.id} e={e} modules={modules} mec={mec} onMaj={maj} onComptes={setComptesDe} onOuvrir={ouvrir} />)}
+            {eglises?.map((e) => <CarteEglise key={e.id} e={e} modules={modules} mec={mec} onMaj={maj} onComptes={setComptesDe} onOuvrir={ouvrir} onAcces={setAccesDe} />)}
           </>
         )}
 
@@ -354,9 +400,16 @@ export default function HyperAdminPage() {
           <NouvelleEglise modules={modules} onFini={() => { setCreation(false); setRecharge((x) => x + 1); }} />
         </DialogContent>
       </Dialog>
+      <Dialog open={!!accesDe} onOpenChange={(o) => !o && setAccesDe(null)}>
+        <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+          <DialogHeader><DialogTitle>Key Users et STARS · {accesDe?.nom}</DialogTitle></DialogHeader>
+          {accesDe && <AccesEglise eglise={accesDe} />}
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!comptesDe} onOpenChange={(o) => !o && setComptesDe(null)}>
         <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
           <DialogHeader><DialogTitle>Comptes · {comptesDe?.nom}</DialogTitle></DialogHeader>
+          <p className="-mt-2 text-sm text-slate-500">Tous les comptes de l'église. Seuls les Administrateurs, les Key Users et les STARS peuvent se connecter ; les anciens comptes restent comme fiches.</p>
           {comptesDe && <ComptesEglise eglise={comptesDe} comptes={comptes} onChange={() => setRecharge((x) => x + 1)} />}
         </DialogContent>
       </Dialog>

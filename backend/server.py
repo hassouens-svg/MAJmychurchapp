@@ -90,6 +90,14 @@ async def docstore_request_cache(request: Request, call_next):
             if refus:
                 return JSONResponse(status_code=403, content={"detail": refus})
             espace = entrer_espace(prefixe_eglise(None if code == PRINCIPALE else code))
+            # Niveaux d'accès : anciens comptes, modules des STARS, accès communs coupés
+            from utils.auth import read_gate
+            from utils.niveaux import controler_requete
+            auth = request.headers.get("authorization", "")
+            payload = read_gate(auth[7:], "session") if auth.lower().startswith("bearer ") else None
+            refus_niveau = await controler_requete(request, payload)
+            if refus_niveau:
+                return JSONResponse(status_code=refus_niveau[0], content={"detail": refus_niveau[1]})
         try:
             response = await call_next(request)
         except Exception:
@@ -182,7 +190,9 @@ api_router.include_router(site_router)
 from routers.lettre import router as lettre_router
 api_router.include_router(lettre_router)
 from routers.hyper_import import router as hyper_import_router
+from routers.acces import router as acces_router
 api_router.include_router(hyper_import_router)
+api_router.include_router(acces_router)
 from routers.hyper import router as hyper_router
 api_router.include_router(hyper_router)
 from routers.evenements import router as evenements_router

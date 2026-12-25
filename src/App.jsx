@@ -43,19 +43,13 @@ const DynamiqueEvangelisationPage = lazy(() => import('./pages/DynamiqueEvangeli
 const EvangelisationWorkspacePage = lazy(() => import('./pages/EvangelisationWorkspacePage'));
 const EvangelisationRemontéesPage = lazy(() => import('./pages/EvangelisationRemontéesPage'));
 const SecteursPage = lazy(() => import('./pages/SecteursPage'));
-const DashboardResponsableSecteurPage = lazy(() => import('./pages/DashboardResponsableSecteurPage'));
 const TrouverMaFIPage = lazy(() => import('./pages/TrouverMaFIPage'));
 const IntroductionFIPage = lazy(() => import('./pages/IntroductionFIPage'));
 const CulteStatsPage = lazy(() => import('./pages/CulteStatsPage'));
-const AccesSpecifiquesPage = lazy(() => import('./pages/AccesSpecifiquesPage'));
-const AccesBergersEglisePage = lazy(() => import('./pages/AccesBergersEglisePage'));
-const SelectDepartmentPage = lazy(() => import('./pages/SelectDepartmentPage'));
-const SelectAccountPage = lazy(() => import('./pages/SelectAccountPage'));
-const GestionAccesPage = lazy(() => import('./pages/GestionAccesPage'));
+const GestionAccesPage = lazy(() => import('./pages/AccesPage'));
 const AttributionPilotesPage = lazy(() => import('./pages/AttributionPilotesPage'));
 const SelectVillePage = lazy(() => import('./pages/SelectVillePage'));
 const AdminDataPage = lazy(() => import('./pages/AdminDataPage'));
-const AffectationResponsablesSecteurPage = lazy(() => import('./pages/AffectationResponsablesSecteurPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const MinistereStarsLoginPage = lazy(() => import('./pages/MinistereStarsLoginPage'));
 const MinistereStarsDashboardPage = lazy(() => import('./pages/MinistereStarsDashboardPage'));
@@ -66,7 +60,6 @@ const RemonteeStarsPage = lazy(() => import('./pages/RemonteeStarsPage'));
 const AdminRemonteesPage = lazy(() => import('./pages/AdminRemonteesPage'));
 // Public Bergerie Pages (identical UI to authenticated)
 const SelectVilleStarsPage = lazy(() => import('./pages/SelectVilleStarsPage'));
-const SelectVilleBergersEglisePage = lazy(() => import('./pages/SelectVilleBergersEglisePage'));
 const BergeriesChoixPage = lazy(() => import('./pages/BergeriesChoixPage'));
 const BergeriesDisciplesPage = lazy(() => import('./pages/BergeriesDisciplesPage'));
 const BergerieDiscipleDetailPage = lazy(() => import('./pages/BergerieDiscipleDetailPage'));
@@ -164,19 +157,19 @@ function App() {
           <Route path="/select-ville-stars" element={<VilleDirecte vers={(v) => `/ministere-stars/dashboard?ville=${v}`}><SelectVilleStarsPage /></VilleDirecte>} />
           
           {/* Accès Bergers Église - Sélecteur de ville public */}
-          <Route path="/select-ville-bergers-eglise" element={<CompteRequis roles={ROLES.BERGERS} titre="Accès Bergers d'Église"><VilleDirecte vers={(v) => `/tableau-de-bord?ville=${v}`}><SelectVilleBergersEglisePage /></VilleDirecte></CompteRequis>} />
+          <Route path="/select-ville-bergers-eglise" element={<Navigate to="/" replace />} />
           
-          <Route path="/familles-impact/dashboard-responsable-secteur" element={<DashboardResponsableSecteurPage />} />
+          <Route path="/familles-impact/dashboard-responsable-secteur" element={<Navigate to="/" replace />} />
           <Route path="/culte-stats" element={<CulteStatsPage />} />
-          <Route path="/acces-specifiques" element={<CompteRequis roles={ROLES.DIRECTION} titre="Accès spécifiques"><AccesSpecifiquesPage /></CompteRequis>} />
-          <Route path="/acces-bergers-eglise" element={<CompteRequis roles={ROLES.BERGERS} titre="Accès Bergers d'Église"><AccesBergersEglisePage /></CompteRequis>} />
-          <Route path="/select-department" element={<SelectDepartmentPage />} />
-          <Route path="/select-account" element={<SelectAccountPage />} />
+          <Route path="/acces-specifiques" element={<Navigate to="/" replace />} />
+          <Route path="/acces-bergers-eglise" element={<Navigate to="/" replace />} />
+          <Route path="/select-department" element={<Navigate to="/" replace />} />
+          <Route path="/select-account" element={<Navigate to="/" replace />} />
           <Route path="/select-ville" element={<SelectVillePage />} />
-          <Route path="/gestion-acces" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Gestion des accès"><GestionAccesPage /></CompteRequis>} />
+          <Route path="/gestion-acces" element={<CompteRequis roles={ROLES.BERGERS} titre="Gestion des accès"><GestionAccesPage /></CompteRequis>} />
           <Route path="/attribution-pilotes" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Attribution des pilotes"><AttributionPilotesPage /></CompteRequis>} />
           <Route path="/admin-data" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Gestion des données"><AdminDataPage /></CompteRequis>} />
-          <Route path="/affectation-responsables-secteur" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Responsables de secteur"><AffectationResponsablesSecteurPage /></CompteRequis>} />
+          <Route path="/affectation-responsables-secteur" element={<Navigate to="/" replace />} />
           <Route path="/notifications" element={<CompteRequis roles={ROLES.SUPER_ADMIN} titre="Notifications"><NotificationsPage /></CompteRequis>} />
           
           

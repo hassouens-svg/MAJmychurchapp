@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Eye, EyeOff, Loader2, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
+import { BookOpen, Building2, Eye, EyeOff, LayoutGrid, Loader2, RefreshCw, ShieldCheck, UserPlus, Wrench } from 'lucide-react';
 import { openLoginSession } from '../lib/session';
 import { homePathFor } from '../components/RoleHome';
 
@@ -10,8 +10,9 @@ export default function GatePage({ onOpen }) {
   const [show, setShow] = useState(false);
   const [captcha, setCaptcha] = useState({ image: '', token: '' });
   const [code, setCode] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => { try { const m = sessionStorage.getItem('gate_message'); sessionStorage.removeItem('gate_message'); return m || ''; } catch { return ''; } });
   const [loading, setLoading] = useState(false);
+  const [hyper, setHyper] = useState(null); // Niveau 1 : choix de l'espace après connexion
 
   const loadCaptcha = useCallback(async () => {
     setCode('');
@@ -43,12 +44,18 @@ export default function GatePage({ onOpen }) {
         });
         const dc = await rc.json().catch(() => ({}));
         if (!rc.ok) { setError(dc.detail || 'Identifiant ou mot de passe incorrect.'); loadCaptcha(); return; }
+        if (dc.hyper) { setHyper(dc); return; }
         openLoginSession(dc.token, dc.user);
         onOpen?.();
         window.location.href = ['super_admin', 'pasteur'].includes(dc.user.role) ? '/' : homePathFor(dc.user);
         return;
       }
       if (!r.ok) { setError(data.detail || 'Connexion impossible.'); loadCaptcha(); return; }
+      // Accès communs : l'Hyper Admin peut les avoir coupés
+      if (data.acces === 'complet') {
+        const rv = await fetch('/api/acces/moi', { headers: { Authorization: `Bearer ${data.token}` } }).catch(() => null);
+        if (rv && rv.status === 401) { const dv = await rv.json().catch(() => ({})); setError(dv.detail || 'Cet accès a été désactivé.'); loadCaptcha(); return; }
+      }
       openLoginSession(data.token);
       onOpen?.();
       // Rechargement complet : villes, filtres et menus repartent de l'accès choisi.
@@ -57,6 +64,47 @@ export default function GatePage({ onOpen }) {
       else window.location.reload();
     } catch { setError('Connexion impossible. Vérifiez votre réseau.'); } finally { setLoading(false); }
   };
+
+  // Espace Technique : pilotage de la plateforme ; Espace Gestion : l'application, toutes les villes
+  const ouvrirTechnique = () => {
+    sessionStorage.setItem('hyper_token', hyper.token_technique);
+    window.location.href = '/hyper-admin';
+  };
+  const ouvrirGestion = () => {
+    sessionStorage.setItem('hyper_token', hyper.token_technique); // pour changer d'église depuis l'Espace Gestion
+    openLoginSession(hyper.token_gestion);
+    onOpen?.();
+    window.location.href = '/tableau-de-bord';
+  };
+
+  if (hyper) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f5f6fa] px-4 py-10">
+        <main className="w-full max-w-[640px] animate-fade-in-up" data-testid="choix-espace">
+          <div className="mb-8 text-center">
+            <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-white"><ShieldCheck className="h-6 w-6" /></span>
+            <h1 className="text-[26px] font-semibold tracking-tight text-slate-900">Bonjour, Hyper Admin</h1>
+            <p className="mt-1.5 text-[15px] text-slate-500">Dans quel espace voulez-vous entrer ?</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <button type="button" onClick={ouvrirTechnique} data-testid="espace-technique"
+              className="group flex flex-col items-start rounded-xl border border-slate-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-slate-900 hover:shadow-md">
+              <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-900 text-white"><Wrench className="h-5 w-5" /></span>
+              <span className="mt-4 text-lg font-semibold text-slate-900">Espace Technique</span>
+              <span className="mt-1.5 text-sm leading-relaxed text-slate-600">Églises, modules, accès Key User et STARS, site public, import de données, journal.</span>
+            </button>
+            <button type="button" onClick={ouvrirGestion} data-testid="espace-gestion"
+              className="group flex flex-col items-start rounded-xl border border-slate-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[hsl(var(--primary))] hover:shadow-md">
+              <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-[hsl(var(--primary))] text-white"><LayoutGrid className="h-5 w-5" /></span>
+              <span className="mt-4 text-lg font-semibold text-slate-900">Espace Gestion</span>
+              <span className="mt-1.5 text-sm leading-relaxed text-slate-600">Toutes les villes, tous les tableaux de bord et tous les modules de l'église.</span>
+            </button>
+          </div>
+          <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-xs text-slate-400"><Building2 className="h-3.5 w-3.5" />Dans l'Espace Gestion, vous pouvez passer d'une église à l'autre.</p>
+        </main>
+      </div>
+    );
+  }
 
   const field = 'h-11 w-full rounded-md border border-slate-200 bg-white px-3.5 text-[15px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[hsl(var(--primary))] focus:ring-4 focus:ring-[hsl(var(--primary)/0.12)]';
 

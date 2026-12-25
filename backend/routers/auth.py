@@ -35,6 +35,10 @@ async def login(user_login: UserLogin):
     # Check if user is blocked
     if user.get("is_blocked", False):
         raise HTTPException(status_code=403, detail="Votre compte a été bloqué. Contactez l'administrateur.")
+    # Ancienne connexion : seulement les comptes Administrateur. Key Users et STARS passent par la page d'accès.
+    from utils.niveaux import MESSAGE_ANCIEN, ROLES_ADMIN
+    if user.get("niveau") or user.get("role") not in ROLES_ADMIN:
+        raise HTTPException(status_code=403, detail="Connectez-vous depuis la page d'accès de l'application." if user.get("niveau") else MESSAGE_ANCIEN)
     
     # Utiliser la ville du compte utilisateur (déjà attribuée à la création)
     user_city = user.get("city", "")
@@ -92,6 +96,10 @@ async def connexion_site(data: ConnexionSite):
     ticket = read_gate(data.ticket, "ticket")
     if not ticket or ticket.get("e") != identifiant_signe(identifiant):
         raise HTTPException(status_code=400, detail="Le code de vérification a expiré. Recommencez.")
+    # Niveau 1 · Hyper Admin : choix entre l'Espace Technique et l'Espace Gestion
+    from routers.hyper import sessions_hyper, identifiants_hyper
+    if identifiants_hyper(identifiant, data.password):
+        return await sessions_hyper()
     from utils.eglises import PRINCIPALE, espace, toutes_les_eglises
     # Le compte est cherché dans chaque église (l'église d'origine d'abord) ; ses données restent dans son église
     user, code = None, PRINCIPALE
@@ -111,8 +119,16 @@ async def connexion_site(data: ConnexionSite):
         raise HTTPException(status_code=401, detail="Identifiant ou mot de passe incorrect.")
     if user.get("is_blocked"):
         raise HTTPException(status_code=403, detail="Votre compte a été bloqué. Contactez l'administrateur.")
+    from utils.niveaux import MESSAGE_ANCIEN, ROLE_INTERNE, compte_actif
+    if not compte_actif(user):
+        await ecrire({"type": "connexion_refusee", "acces": "compte", "identifiant": identifiant[:60], "detail": "ancien compte"})
+        raise HTTPException(status_code=403, detail=MESSAGE_ANCIEN)
+    if user.get("niveau"):
+        user["role"] = ROLE_INTERNE
     session = {"k": "session", "s": "compte", "u": user["id"], "r": user.get("role"), "v": user.get("city") or "",
                "exp": int(time.time() * 1000) + SESSION_SITE_MS}
+    if user.get("niveau"):
+        session["n"] = user["niveau"]
     if code != PRINCIPALE:
         session["t"] = code  # église du compte : toutes ses requêtes iront dans les tables de cette église
     async with espace(code):
@@ -125,6 +141,7 @@ async def connexion_site(data: ConnexionSite):
             "assigned_month": user.get("assigned_month"), "assigned_secteur_id": user.get("assigned_secteur_id"),
             "assigned_fi_id": user.get("assigned_fi_id"), "team_members": user.get("team_members", []),
             "promo_name": user.get("promo_name"), "acces": "compte",
+            "niveau": user.get("niveau"), "modules": user.get("modules") or [], "nom": user.get("nom") or "",
         },
     }
 

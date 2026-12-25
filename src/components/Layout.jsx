@@ -14,6 +14,7 @@ import { useSelectedCity } from '../contexts/SelectedCityContext';
 import { cn } from '../lib/utils';
 import { getRoleLabel } from '../lib/roles';
 import { moduleActif, moduleDeLaPage, useEglise } from '../lib/eglise';
+import { LIBELLES_NIVEAUX, MODULES_STARS, modulesOuverts } from '../lib/niveaux';
 
 const SECTION_LABELS = {
   promotions: 'Accueil & Promotions',
@@ -62,7 +63,6 @@ const buildNavItems = (user) => {
     { path: '/familles-impact', label: "Familles d'Impact", icon: Heart, roles: ['super_admin', 'pasteur', 'responsable_eglise'], department: null },
     { path: '/cities', label: 'Villes', icon: MapPin, roles: ['super_admin', 'pasteur'], department: null },
     { path: '/gestion-acces', label: 'Gestion des Accès', icon: Shield, roles: ['super_admin', 'responsable_eglise'], department: null },
-    { path: '/affectation-responsables-secteur', label: 'Responsables de Secteurs', icon: UserPlus, roles: ['super_admin', 'superviseur_fi'], department: null },
     { path: '/evenements-gestion', label: 'Événements', icon: CalendarDays, roles: ['super_admin'], department: null },
     { path: '/emails', label: 'E-mails automatiques', icon: Mail, roles: ['super_admin'], department: null },
     { path: '/utilisation', label: "Utilisation de l'appli", icon: Activity, roles: ['super_admin'], department: null },
@@ -77,28 +77,40 @@ const buildNavItems = (user) => {
  * Le menu ne montre que les pages de ce module, toutes limitées à la ville choisie.
  */
 const MODULES_VILLE = [
-  { test: /^\/(visitors|visitor\/|culte-stats|marquer-presences|stopped-visitors)/, section: 'Accueil et Intégration', items: (c) => [
+  { module: 'accueil', test: /^\/(visitors|visitor\/|culte-stats|marquer-presences|stopped-visitors)/, section: 'Accueil et Intégration', items: (c) => [
     { path: '/visitors', label: 'Nouveaux arrivants', icon: Users },
     { path: '/culte-stats', label: 'Statistiques des cultes', icon: BarChart3 },
   ] },
-  { test: /^\/(promotions|bergeries|discipolat|bergerie)/, section: 'Promotions & Discipolat', items: (c) => [
+  { module: 'promotions', test: /^\/(promotions|bergeries|discipolat|bergerie)/, section: 'Promotions & Discipolat', items: (c) => [
     { path: `/promotions/${c}`, label: 'Promotions', icon: UserPlus },
     { path: `/discipolat/${c}`, label: 'Discipolat', icon: TrendingUp },
   ] },
-  { test: /^\/(familles-impact|trouver-ma-fi|fi\/)/, section: "Familles d'Impact", items: (c) => [
+  { module: 'familles-impact', test: /^\/(familles-impact|trouver-ma-fi|fi\/)/, section: "Familles d'Impact", items: (c) => [
     { path: `/familles-impact/${c}`, label: "Familles d'Impact", icon: Heart },
     { path: `/familles-impact/dashboard/${c}`, label: 'Dashboard FI', icon: BarChart3 },
     { path: '/familles-impact/affectations', label: 'Orienter les nouveaux', icon: MapIcon },
   ] },
-  { test: /^\/(evangelisation|dynamique-evangelisation)/, section: 'Évangélisation', items: (c) => [
+  { module: 'evangelisation', test: /^\/(evangelisation|dynamique-evangelisation)/, section: 'Évangélisation', items: (c) => [
     { path: `/evangelisation/workspace/${c}`, label: "Dynamique d'Évangélisation", icon: Heart },
   ] },
-  { test: /^\/(ministere-stars|select-ville-stars)/, section: 'Ministère des STARS', items: (c) => [
+  { module: 'ministere-stars', test: /^\/(ministere-stars|select-ville-stars)/, section: 'Ministère des STARS', items: (c) => [
     { path: `/ministere-stars/dashboard?ville=${c}`, label: 'Tableau de bord STARS', icon: LayoutGrid },
     { path: `/ministere-stars/planning?ville=${c}`, label: 'Planning de service', icon: Church },
     { path: `/ministere-stars/agenda?ville=${c}`, label: 'Agenda annuel', icon: BarChart3 },
   ] },
 ];
+
+const MPI_MENU = { module: 'mpi', test: /^\/mpi/, section: 'MPI · Ministère de la prière', items: () => [{ path: '/mpi', label: 'Programmes de prière', icon: Church }] };
+
+/** Accès STARS : un groupe par module attribué (tous si « tout »), limité à la ville du compte. */
+export const menuStars = (user) => {
+  const c = encodeURIComponent(user?.city || '');
+  const ouverts = modulesOuverts();
+  return [...MODULES_VILLE, MPI_MENU]
+    .filter((m) => !ouverts || ouverts.includes(m.module))
+    .sort((a, b) => MODULES_STARS.findIndex((x) => x.id === a.module) - MODULES_STARS.findIndex((x) => x.id === b.module))
+    .map((m) => ({ key: m.module, label: m.section, items: m.items(c) }));
+};
 
 export const menuAccesVille = (user, pathname) => {
   const c = encodeURIComponent(user?.city || '');
@@ -202,12 +214,12 @@ const SidebarContent = ({ user, groups, pathname, onNavigate, onLogout, nomEglis
     <div className="border-t p-3 safe-bottom">
       <div className="flex items-center gap-3 rounded-md bg-slate-50 p-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-semibold uppercase text-white">
-          {(user?.username || '?').slice(0, 2)}
+          {(user?.nom || user?.username || '?').slice(0, 2)}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-slate-900">{user?.username}</p>
+          <p className="truncate text-sm font-semibold text-slate-900">{user?.nom || user?.username}</p>
           <p className="truncate text-xs text-slate-400">
-            {user?.acces === 'ville' ? 'Accès ville' : getRoleLabel(user?.role)}{user?.city && user?.acces !== 'complet' ? ` · ${user.city}` : ''}
+            {user?.niveau ? LIBELLES_NIVEAUX[user.niveau] : user?.acces === 'ville' ? 'Accès ville' : getRoleLabel(user?.role)}{user?.city && user?.acces !== 'complet' ? ` · ${user.city}` : ''}
           </p>
         </div>
         <button
@@ -240,13 +252,13 @@ const Layout = ({ children }) => {
 
   const eglise = useEglise();
   const groups = useMemo(
-    () => (user?.acces === 'ville'
+    () => (user?.niveau === 'stars' ? menuStars(user) : user?.acces === 'ville'
       ? menuAccesVille(user, location.pathname)
       : groupBySection(filterNavItems(buildNavItems(user), user, activeDepartment)))
       // Modules désactivés pour cette église : leurs pages disparaissent du menu
       .map((g) => ({ ...g, items: g.items.filter((i) => moduleActif(eglise, moduleDeLaPage(i.path)) && !(i.path === '/import-donnees' && eglise && !eglise.principale) && !(i.path === '/matrice-competences/gestion' && eglise?.principale)) }))
       .filter((g) => g.items.length),
-    [user?.role, user?.city, user?.assigned_fi_id, user?.acces, activeDepartment, location.pathname, eglise]
+    [user?.role, user?.city, user?.assigned_fi_id, user?.acces, user?.niveau, user?.modules, activeDepartment, location.pathname, eglise]
   );
 
   useEffect(() => {

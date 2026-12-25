@@ -9,6 +9,8 @@ import { changeCity, currentAccount, gateInfo, leaveAccount } from '../lib/sessi
 import BandeauDefilant from '../components/BandeauDefilant';
 import EvenementsDialog from '../components/EvenementsDialog';
 import { moduleActif, useEglise } from '../lib/eglise';
+import { moduleOuvert, niveauCourant } from '../lib/niveaux';
+import { CeQueVousPouvezFaire, ChoixEglise } from '../components/MonAcces';
 
 const HomePage = () => {
   const navigate = useNavigate();
@@ -68,17 +70,16 @@ const HomePage = () => {
     { id: 'promotions', path: '/bergeries', title: 'Promotions & Discipolat', icon: TrendingUp, tone: 'from-purple-400 to-purple-600' },
     { id: 'familles-impact', path: '/familles-impact', title: "Familles d'Impact", text: 'Gestion des cellules de prière et suivi des membres', icon: Users, tone: 'from-green-400 to-green-600' },
     { id: 'mpi', path: '/mpi', title: 'MPI', sub: 'Ministère de la Prière', text: 'Programmes et planning de prière', icon: BookOpen, tone: 'from-amber-400 to-orange-600' },
-    { id: 'tableau-de-bord', path: '/tableau-de-bord', title: 'Tableau de bord', text: 'Direction : tous les modules, base des fidèles', icon: Shield, tone: 'from-red-400 to-red-600' },
-    { id: 'bergers-eglise', path: '/select-ville-bergers-eglise', title: "Accès Bergers d'Église", text: "Responsables d'Église - Gestion complète de votre ville", icon: Shield, tone: 'from-fuchsia-400 to-pink-600' },
     { id: 'evangelisation', path: '/dynamique-evangelisation', title: "Dynamique d'Évangélisation", text: "Enregistrement des activités d'évangélisation", icon: Heart, tone: 'from-rose-400 to-pink-600' },
     { id: 'ministere-stars', path: '/select-ville-stars', title: 'Ministère des STARS', text: "Suivi et bien-être des stars de l'église", icon: Star, tone: 'from-yellow-400 to-orange-500' },
     { id: 'matrice', path: '/matrice-competences', title: 'Matrice de compétence', text: "Les métiers et talents de l'église", icon: Sparkles, tone: 'from-teal-400 to-cyan-600' },
     // Événements et planning de My Events Church (église couplée dans l'espace Hyper Admin)
     ...(eglise.evenements ? [{ id: 'evenements', title: "Événements de l'église", text: 'Prochains événements et planning des activités', icon: CalendarDays, tone: 'from-indigo-400 to-violet-600', ouvrir: () => setEvenementsOuverts(true) }] : []),
-    // Accès ville : modules uniquement ; le tableau de bord passe par « Accès Bergers d'Église » avec un compte
-  ].filter((d) => !(villeAcces && !compte && d.id === 'tableau-de-bord'))
+  ]
     // Modules désactivés pour cette église (espace Hyper Admin)
-    .filter((d) => moduleActif(eglise, { accueil: 'accueil', matrice: 'matrice' }[d.id] || d.id))
+    .filter((d) => moduleActif(eglise, d.id))
+    // Accès STARS : seulement les modules attribués
+    .filter((d) => moduleOuvert(d.id))
     .filter((d) => !(d.id === 'matrice' && eglise?.principale)); // l'église mère : sur le site public (Nos compétences)
 
   return (
@@ -93,7 +94,8 @@ const HomePage = () => {
             <p className="text-xs text-white/65">{eglise.nom}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ChoixEglise />
           {villeAcces && !compte && (
             <button type="button" onClick={changeCity} title="Changer de ville" data-testid="changer-ville"
               className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
@@ -119,9 +121,9 @@ const HomePage = () => {
                 </>
               )}
               {compte && (
-              <button type="button" onClick={() => leaveAccount('/')} title="Quitter ce compte (l'application reste ouverte)"
+              <button type="button" onClick={() => leaveAccount('/')} title="Se déconnecter de ce compte"
                 className="inline-flex h-9 items-center gap-2 rounded-md border border-white/25 bg-white/10 px-3 text-sm font-medium transition hover:bg-white/20">
-                <UserCog className="h-4 w-4" /><span className="hidden sm:inline">{compte.username} · quitter</span>
+                <UserCog className="h-4 w-4" /><span className="hidden sm:inline">{compte.nom || compte.username}{compte.city && niveauCourant() !== 'admin' ? ` · ${compte.city}` : ''}</span>
               </button>
               )}
             </>
@@ -138,7 +140,7 @@ const HomePage = () => {
           <img src="/logo-icc.png" alt="Logo Impact Centre Chrétien" className="logo-tile mb-5 h-20 w-20 rounded-xl object-cover shadow-[0_14px_34px_-12px_rgba(0,0,0,0.55)]" />
           <h1 className="text-[34px] font-extrabold uppercase leading-tight tracking-tight sm:text-[56px]">{eglise.nom}</h1>
           {eglise.principale && <p className="mt-2 text-[15px] text-white/85 sm:text-[20px]">Impact Centre Chrétien - Bourgogne-Franche-Comté et Italie</p>}
-          <h2 className="mt-8 text-[20px] font-bold sm:mt-12 sm:text-[28px]">Choisissez votre département</h2>
+          <h2 className="mt-8 text-[20px] font-bold sm:mt-12 sm:text-[28px]">{niveauCourant() === 'stars' ? 'Vos modules' : 'Choisissez votre département'}</h2>
         </section>
 
         <section aria-label="Départements" className="animate-fade-in-up" style={{ animationDelay: '0.08s' }}>
@@ -159,6 +161,8 @@ const HomePage = () => {
             })}
           </div>
         </section>
+
+        <CeQueVousPouvezFaire actifs={(id) => moduleActif(eglise, id)} ville={compte?.city || villeAcces} />
 
         <section className="mt-10 flex flex-col items-center gap-3 text-center animate-fade-in-up" style={{ animationDelay: '0.12s' }}>
           <button type="button" onClick={() => navigate('/register')} data-testid="nouveau-arrivant"

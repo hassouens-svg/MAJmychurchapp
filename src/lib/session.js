@@ -38,7 +38,7 @@ export const gateInfo = () => {
   const t = getGateToken();
   const p = t && decode(t);
   if (!p || p.k !== 'session') return null;
-  return { acces: p.s || 'complet', ville: p.v || null, role: p.r || null };
+  return { acces: p.s || 'complet', ville: p.v || null, role: p.r || null, hyper: !!p.h, niveau: p.n || null };
 };
 
 /** Rôles qui voient toutes les villes. */
@@ -146,6 +146,23 @@ export const verifySession = async () => {
   if (!t) return false;
   try {
     const r = await fetch('/api/gate/verify', { headers: { Authorization: `Bearer ${t}` } });
-    return r.ok;
+    if (!r.ok) return false;
+    if (needsCityChoice()) return true;
+    // Niveau d'accès : compte bloqué, ancien compte, accès commun coupé → retour à la page de connexion
+    const rn = await fetch('/api/acces/moi', { headers: { Authorization: `Bearer ${t}` } });
+    if (rn.status === 401 || rn.status === 403) {
+      const d = await rn.json().catch(() => ({}));
+      try { sessionStorage.setItem('gate_message', d.detail || 'Votre accès a changé. Reconnectez-vous.'); } catch { /* */ }
+      return false;
+    }
+    if (rn.ok) {
+      // Modules du compte mis à jour (un Key User a pu les changer)
+      const d = await rn.json().catch(() => null);
+      const u = readUser();
+      if (d && u && !u.is_session_globale && (d.niveau === 'stars' || d.niveau === 'key_user')) {
+        localStorage.setItem('user', JSON.stringify({ ...u, niveau: d.niveau, modules: d.modules }));
+      }
+    }
+    return true;
   } catch { return true; } // hors ligne : on garde la session locale (expiration vérifiée côté client)
 };

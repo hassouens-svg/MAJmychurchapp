@@ -66,7 +66,11 @@ def gate_session_user(payload: dict) -> dict:
         # Même logique que le rôle « Berger d'Église » : les modules n'affichent que cette ville
         return {"id": f"session-ville-{ville}", "username": f"ICC {ville}", "role": "responsable_eglise",
                 "city": ville, "is_session_globale": True, "acces": "ville"}
-    return dict(GATE_SESSION_USER)
+    user = dict(GATE_SESSION_USER)
+    if payload.get("h"):
+        user["h"] = 1  # Espace Gestion de l'Hyper Admin
+        user["username"] = "Hyper Admin"
+    return user
 
 
 def _b64(data: bytes) -> str:
@@ -155,6 +159,11 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         user = await db.users.find_one({"id": gate.get("u")}, {"_id": 0, "password": 0})
         if not user or user.get("is_blocked"):
             raise HTTPException(status_code=401, detail="Compte introuvable ou bloqué. Reconnectez-vous.")
+        from utils.niveaux import MESSAGE_ANCIEN, ROLE_INTERNE, compte_actif
+        if not compte_actif(user):
+            raise HTTPException(status_code=401, detail=MESSAGE_ANCIEN)
+        if user.get("niveau"):
+            user["role"] = ROLE_INTERNE  # Key User et STARS : pages limitées à la ville du compte
         user["acces"] = "compte"
         return user
     if gate:
@@ -169,6 +178,9 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         user = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
         if user is None:
             raise HTTPException(status_code=401, detail="User not found")
+        from utils.niveaux import MESSAGE_ANCIEN, ROLES_ADMIN
+        if user.get("is_blocked") or user.get("niveau") or user.get("role") not in ROLES_ADMIN:
+            raise HTTPException(status_code=401, detail=MESSAGE_ANCIEN)
 
         # Override role and city from JWT token if present (for department-based login)
         if "role" in payload:

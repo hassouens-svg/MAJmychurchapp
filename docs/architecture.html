@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>MyChurchApp — Architecture et fonctionnement</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  :root { --ink:#0f172a; --mut:#475569; --line:#e2e8f0; --ind:#4f46e5; --ind-l:#eef2ff; --amb:#d97706; --amb-l:#fffbeb; --em:#059669; --em-l:#ecfdf5; --sl:#1e293b; --ros:#e11d48; --ros-l:#fff1f2; --sky:#0284c7; --sky-l:#f0f9ff; }
+  * { box-sizing: border-box; }
+  body { font-family: Inter, "Segoe UI", system-ui, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 4pt; letter-spacing: -0.02em; }
+  h2 { font-size: 15pt; margin: 0 0 6pt; letter-spacing: -0.01em; }
+  h3 { font-size: 11pt; margin: 12pt 0 4pt; }
+  p { margin: 0 0 6pt; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .num { font-size: 9pt; font-weight: 700; color: var(--ind); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2pt; }
+  .lead { color: var(--mut); margin-bottom: 10pt; }
+  .cover { height: 260mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .tag { font-size: 10pt; color: var(--ind); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+  .cover h1 { font-size: 34pt; margin: 8pt 0; }
+  .cover p { font-size: 13pt; color: var(--mut); max-width: 150mm; }
+  .toc { margin-top: 18pt; padding: 0; list-style: none; columns: 2; }
+  .toc li { padding: 3pt 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+  .toc b { color: var(--ind); display: inline-block; width: 18pt; }
+  /* schémas */
+  .row { display: flex; gap: 8pt; align-items: stretch; }
+  .col { display: flex; flex-direction: column; gap: 8pt; }
+  .box { border: 1.5px solid var(--line); border-radius: 8pt; padding: 7pt 9pt; background: #fff; }
+  .box b { display: block; font-size: 10.5pt; }
+  .box span, .box li { font-size: 9pt; color: var(--mut); }
+  .box ul { margin: 3pt 0 0; padding-left: 12pt; }
+  .ind { border-color: #c7d2fe; background: var(--ind-l); }
+  .amb { border-color: #fde68a; background: var(--amb-l); }
+  .em { border-color: #a7f3d0; background: var(--em-l); }
+  .ros { border-color: #fecdd3; background: var(--ros-l); }
+  .sky { border-color: #bae6fd; background: var(--sky-l); }
+  .dark { background: var(--sl); border-color: var(--sl); color: #fff; }
+  .dark span, .dark li { color: #cbd5e1; }
+  .arrow { display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 15pt; min-width: 16pt; }
+  .down { text-align: center; color: #94a3b8; font-size: 14pt; line-height: 1; margin: 2pt 0; }
+  .zone { border: 1.5px dashed #cbd5e1; border-radius: 10pt; padding: 8pt; }
+  .zone > .t { font-size: 8.5pt; font-weight: 700; color: var(--mut); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6pt; }
+  .f1 { flex: 1; } .f2 { flex: 2; }
+  table { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4.5pt 5pt; text-align: left; vertical-align: top; }
+  th { font-size: 8pt; text-transform: uppercase; letter-spacing: .05em; color: var(--mut); background: #f8fafc; }
+  td.c, th.c { text-align: center; }
+  .y { color: var(--em); font-weight: 700; } .n { color: #cbd5e1; } .p { color: var(--amb); font-weight: 700; }
+  .note { border-left: 3pt solid var(--ind); background: var(--ind-l); padding: 6pt 9pt; border-radius: 0 6pt 6pt 0; font-size: 9.5pt; margin: 8pt 0; }
+  .warn { border-left-color: var(--amb); background: var(--amb-l); }
+  .pyr { display: flex; flex-direction: column; align-items: center; gap: 4pt; margin: 6pt 0 10pt; }
+  .pyr div { border-radius: 6pt; padding: 7pt; text-align: center; color: #fff; }
+  .pyr b { display: block; font-size: 11pt; } .pyr span { font-size: 9pt; opacity: .9; }
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 4pt 0; }
+  .steps li { counter-increment: s; position: relative; padding-left: 20pt; margin-bottom: 4pt; font-size: 9.5pt; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 14pt; height: 14pt; border-radius: 50%; background: var(--ind); color: #fff; font-size: 8pt; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .chip { display: inline-block; border-radius: 99pt; padding: 1pt 6pt; font-size: 8pt; font-weight: 600; margin: 1pt 2pt 1pt 0; }
+  .legend { font-size: 8.5pt; color: var(--mut); margin-top: 4pt; }
+  .small { font-size: 9pt; color: var(--mut); }
+</style>
+</head>
+<body>
+
+<section class="page cover">
+  <div class="tag">ICC BFC-Italie · MyChurchApp</div>
+  <h1>Architecture et fonctionnement</h1>
+  <p>Comment l'application est organisée, qui peut faire quoi, comment circulent les accès et les informations, et comment le site public s'y rattache.</p>
+  <ol class="toc">
+    <li><b>01</b>Vue d'ensemble</li>
+    <li><b>02</b>Les trois niveaux d'accès</li>
+    <li><b>03</b>Qui peut faire quoi</li>
+    <li><b>04</b>Le circuit de connexion</li>
+    <li><b>05</b>Le circuit de création des accès</li>
+    <li><b>06</b>Les modules et le parcours d'une personne</li>
+    <li><b>07</b>Le site public</li>
+    <li><b>08</b>Plusieurs églises sur la même plateforme</li>
+    <li><b>09</b>Données et sécurité</li>
+    <li><b>10</b>Ce qui reste à brancher</li>
+  </ol>
+  <p class="small" style="margin-top:24pt">Édition du 25 décembre 2026. Ce document ne contient aucun mot de passe ni aucune clé.</p>
+</section>
+
+<section class="page">
+  <div class="num">01</div>
+  <h2>Vue d'ensemble</h2>
+  <p class="lead">Une seule adresse web sert trois espaces : le site public de l'église, l'application de gestion et l'espace technique. Tout passe par le même serveur, qui contrôle chaque demande.</p>
+
+  <div class="row">
+    <div class="zone f1"><div class="t">Les visiteurs (sans connexion)</div>
+      <div class="col">
+        <div class="box sky"><b>Site public</b><span>/site · accueil, programme, Familles de disciples, Familles d'Impact, STARS, formations, compétences, extensions, dons</span></div>
+        <div class="box sky"><b>Formulaires publics</b><span>inscription d'un nouvel arrivant, recensement STARS, fiche de compétences, lettre d'encouragement</span></div>
+      </div>
+    </div>
+    <div class="zone f1"><div class="t">Les équipes (avec connexion)</div>
+      <div class="col">
+        <div class="box ind"><b>Application de gestion</b><span>modules, tableaux de bord, base des fidèles, gestion des accès</span></div>
+        <div class="box dark"><b>Espace Technique</b><span>Hyper Admin : églises, modules, accès, site public, import, journal</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="down">▼</div>
+  <div class="box ind" style="text-align:center"><b>Serveur de l'application (API)</b><span>vérifie à chaque demande : qui est connecté, son niveau, sa ville, ses modules, et l'église concernée</span></div>
+  <div class="down">▼</div>
+  <div class="row">
+    <div class="box em f1"><b>Base de données</b><span>Supabase · une série de tables par église, plus un registre de la plateforme</span></div>
+    <div class="box f1"><b>Hébergement</b><span>Vercel · chaque mise à jour validée est mise en ligne automatiquement</span></div>
+    <div class="box amb f1"><b>E-mails</b><span>Resend · identifiants, récaps, relances, lettre d'encouragement</span></div>
+    <div class="box ros f1"><b>My Events Church</b><span>événements et planning, lus par une API sécurisée</span></div>
+  </div>
+
+  <h3>Les adresses</h3>
+  <table>
+    <tr><th>Adresse</th><th>Ce qu'on y trouve</th><th>Connexion</th></tr>
+    <tr><td><b>/site</b></td><td>Le site public de l'église (Impact Centre Chrétien Dijon)</td><td>Non</td></tr>
+    <tr><td><b>/</b></td><td>La page de connexion, puis l'accueil de l'application</td><td>Oui</td></tr>
+    <tr><td><b>/register</b></td><td>L'inscription d'un nouvel arrivant (QR code)</td><td>Non</td></tr>
+    <tr><td><b>/hyper-admin</b></td><td>L'Espace Technique (aussi accessible depuis la page de connexion)</td><td>Hyper Admin</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <div class="num">02</div>
+  <h2>Les trois niveaux d'accès</h2>
+  <p class="lead">Chaque personne a son propre accès. Plus on descend, plus l'accès est ciblé.</p>
+  <div class="pyr">
+    <div style="width:46%;background:#1e293b"><b>Niveau 1 · Hyper Admin</b><span>toutes les églises, toutes les villes</span></div>
+    <div style="width:70%;background:#4f46e5"><b>Niveau 2 · Key User</b><span>tout, mais seulement pour sa ville</span></div>
+    <div style="width:94%;background:#d97706"><b>Niveau 3 · STARS</b><span>seulement les modules attribués, pour sa ville</span></div>
+  </div>
+
+  <div class="row">
+    <div class="box dark f1"><b>1 · Hyper Admin</b>
+      <ul><li>Identifiants de la plateforme (un seul détenteur)</li><li>Choisit à la connexion : <b style="display:inline;color:#fff">Espace Technique</b> ou <b style="display:inline;color:#fff">Espace Gestion</b></li><li>Espace Gestion : toutes les villes, tous les tableaux de bord, passage d'une église à l'autre</li><li>Crée les Key Users et les STARS de toutes les villes</li></ul>
+    </div>
+    <div class="box ind f1"><b>2 · Key User</b>
+      <ul><li>Créé par l'Hyper Admin ou par un Key User de la même ville</li><li>Tous les modules, le tableau de bord et la base des fidèles de <b style="display:inline">sa ville</b></li><li>Crée d'autres Key Users et des STARS de sa ville</li><li>Reçoit ses identifiants par e-mail</li></ul>
+    </div>
+    <div class="box amb f1"><b>3 · STARS</b>
+      <ul><li>Créé par l'Hyper Admin ou par un Key User de la ville</li><li>Un ou plusieurs modules, ou tous</li><li>Pas de tableau de bord, pas de base des fidèles, pas de gestion des accès</li><li>« Événements » ouvert à tous</li></ul>
+    </div>
+  </div>
+
+  <h3>Les modules attribuables à un accès STARS</h3>
+  <p>
+    <span class="chip" style="background:#dbeafe;color:#1e40af">Accueil et Intégration</span>
+    <span class="chip" style="background:#f3e8ff;color:#6b21a8">Promotions &amp; Discipolat</span>
+    <span class="chip" style="background:#dcfce7;color:#166534">Familles d'Impact</span>
+    <span class="chip" style="background:#ffedd5;color:#9a3412">MPI</span>
+    <span class="chip" style="background:#ffe4e6;color:#9f1239">Dynamique d'Évangélisation</span>
+    <span class="chip" style="background:#fef9c3;color:#854d0e">Ministère des STARS</span>
+    <span class="chip" style="background:#e0e7ff;color:#3730a3">Événements (pour tous)</span>
+  </p>
+
+  <h3>Les accès de transition</h3>
+  <table>
+    <tr><th>Accès</th><th>Statut</th><th>Ce qu'il devient</th></tr>
+    <tr><td>Administrateur commun (identifiant partagé)</td><td>Ouvert</td><td>À couper dans l'Espace Technique une fois les Key Users créés</td></tr>
+    <tr><td>Accès ville commun (identifiant partagé)</td><td>Ouvert</td><td>Idem : chacun utilise ensuite son propre accès</td></tr>
+    <tr><td>Comptes Administrateur d'une église (rôle Administrateur ou Pasteur)</td><td>Ouverts</td><td>Gardés : ce sont les administrateurs des églises créées dans l'Espace Technique</td></tr>
+    <tr><td>Anciens comptes personnels (pilotes, bergers, accueil, responsables de secteur…)</td><td>Connexion refusée</td><td>Les fiches restent comme données (pilotes d'une FI, bergers d'une promotion). Rien n'est supprimé.</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <div class="num">03</div>
+  <h2>Qui peut faire quoi</h2>
+  <p class="lead">Les mêmes règles s'appliquent à l'écran et sur le serveur : une page cachée ne peut pas non plus être ouverte en tapant son adresse.</p>
+  <table>
+    <tr><th>Action</th><th class="c">Hyper Admin<br>Technique</th><th class="c">Hyper Admin<br>Gestion</th><th class="c">Key User</th><th class="c">STARS</th><th class="c">Public</th></tr>
+    <tr><td>Créer une église, activer ou couper ses modules, la suspendre</td><td class="c y">✓</td><td class="c n">—</td><td class="c n">—</td><td class="c n">—</td><td class="c n">—</td></tr>
+    <tr><td>Modifier le site public (textes, photos, programme, extensions)</td><td class="c y">✓</td><td class="c n">—</td><td class="c n">—</td><td class="c n">—</td><td class="c n">—</td></tr>
+    <tr><td>Importer un fichier de données (sans rien effacer)</td><td class="c y">✓</td><td class="c n">—</td><td class="c n">—</td><td class="c n">—</td><td class="c n">—</td></tr>
+    <tr><td>Couper les accès communs</td><td class="c y">✓</td><td class="c n">—</td><td class="c n">—</td><td class="c n">—</td><td class="c n">—</td></tr>
+    <tr><td>Créer des Key Users et des STARS</td><td class="c y">toutes villes</td><td class="c y">toutes villes</td><td class="c p">sa ville</td><td class="c n">—</td><td class="c n">—</td></tr>
+    <tr><td>Bloquer, supprimer un accès, changer ses modules ou son mot de passe</td><td class="c y">toutes villes</td><td class="c y">toutes villes</td><td class="c p">sa ville</td><td class="c n">—</td><td class="c n">—</td></tr>
+    <tr><td>Tableau de bord</td><td class="c n">—</td><td class="c y">toutes villes</td><td class="c p">sa ville</td><td class="c n">—</td><td class="c n">—</td></tr>
+    <tr><td>Base des fidèles</td><td class="c n">—</td><td class="c y">toutes villes</td><td class="c p">sa ville</td><td class="c n">—</td><td class="c n">—</td></tr>
+    <tr><td>Modules (accueil, promotions, FI, MPI, évangélisation, STARS)</td><td class="c n">—</td><td class="c y">tous</td><td class="c p">tous, sa ville</td><td class="c p">les siens, sa ville</td><td class="c n">—</td></tr>
+    <tr><td>Événements et planning (My Events Church)</td><td class="c n">—</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td class="c n">—</td></tr>
+    <tr><td>Utilisation de l'appli, journaux, e-mails automatiques</td><td class="c n">—</td><td class="c y">✓</td><td class="c n">—</td><td class="c n">—</td><td class="c n">—</td></tr>
+    <tr><td>S'inscrire comme nouvel arrivant, se recenser comme STAR, ajouter sa compétence</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td></tr>
+    <tr><td>Consulter le site public, s'abonner à la lettre d'encouragement</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td><td class="c y">✓</td></tr>
+  </table>
+  <p class="legend"><span class="y">✓</span> autorisé · <span class="p">orange</span> autorisé avec une limite · <span class="n">—</span> non autorisé. L'Espace Technique et l'Espace Gestion sont deux portes du même Hyper Admin : il passe de l'un à l'autre en se reconnectant.</p>
+  <div class="note">Quand une personne se connecte, le bloc <b>« Votre accès »</b> de l'accueil liste exactement ce qu'elle peut faire, module par module, selon son niveau.</div>
+</section>
+
+<section class="page">
+  <div class="num">04</div>
+  <h2>Le circuit de connexion</h2>
+  <p class="lead">Une seule page de connexion pour tout le monde. Le serveur reconnaît l'identifiant et oriente la personne.</p>
+  <div class="box" style="text-align:center"><b>Page de connexion</b><span>identifiant (adresse e-mail) · mot de passe · code de vérification</span></div>
+  <div class="down">▼</div>
+  <div class="row">
+    <div class="col f1">
+      <div class="box dark"><b>Identifiants Hyper Admin</b><span>écran « Dans quel espace voulez-vous entrer ? »</span></div>
+      <div class="row">
+        <div class="box f1" style="border-color:#334155"><b>Espace Technique</b><span>/hyper-admin</span></div>
+        <div class="box ind f1"><b>Espace Gestion</b><span>toutes les villes · choix de l'église</span></div>
+      </div>
+    </div>
+    <div class="col f1">
+      <div class="box ind"><b>Accès Key User</b><span>accueil de l'application : tous les modules · tableau de bord · gestion des accès · <b style="display:inline">sa ville appliquée partout</b></span></div>
+      <div class="box amb"><b>Accès STARS</b><span>accueil : seulement ses modules · une page hors de ses modules affiche « accès non compris »</span></div>
+    </div>
+    <div class="col f1">
+      <div class="box"><b>Accès communs</b><span>Administrateur commun ou accès ville commun : ouverts tant que l'Hyper Admin ne les coupe pas</span></div>
+      <div class="box ros"><b>Refusés</b><span>ancien compte personnel · accès bloqué · accès commun coupé · mauvais mot de passe : message clair, retour à la page de connexion</span></div>
+    </div>
+  </div>
+
+  <h3>À chaque ouverture et à chaque action</h3>
+  <ol class="steps">
+    <li>Le serveur vérifie la signature de la session (elle ne peut pas être fabriquée ni modifiée).</li>
+    <li>Il relit le compte : bloqué, supprimé ou ancien compte → la session est coupée immédiatement.</li>
+    <li>Pour un STARS, il vérifie que l'adresse demandée appartient à l'un de ses modules ; sinon il refuse.</li>
+    <li>Pour un accès commun, il vérifie que l'Hyper Admin ne l'a pas coupé.</li>
+    <li>Il ouvre les tables de la bonne église et limite les données à la ville de l'accès.</li>
+  </ol>
+  <div class="note">Conséquence : un changement de modules, un blocage ou une suppression s'appliquent tout de suite, même si la personne est déjà connectée.</div>
+</section>
+
+<section class="page">
+  <div class="num">05</div>
+  <h2>Le circuit de création des accès</h2>
+  <p class="lead">Les accès descendent du haut vers le bas. Personne ne crée un accès plus large que le sien.</p>
+  <div class="row">
+    <div class="box dark f1"><b>Hyper Admin</b><span>Espace Technique ou Gestion</span></div>
+    <div class="arrow">→</div>
+    <div class="box ind f1"><b>Key User</b><span>une ville (ex. Dijon)</span></div>
+    <div class="arrow">→</div>
+    <div class="col f1">
+      <div class="box ind"><b>Autre Key User</b><span>même ville</span></div>
+      <div class="box amb"><b>STARS</b><span>même ville · modules choisis</span></div>
+    </div>
+  </div>
+  <div class="down" style="margin-top:6pt">▼</div>
+  <div class="row">
+    <div class="box em f1"><b>E-mail d'accès</b><span>identifiant, mot de passe, modules ouverts et lien de connexion envoyés à la personne</span></div>
+    <div class="box amb f1"><b>Tant que l'envoi n'est pas branché</b><span>le mot de passe s'affiche une seule fois à celui qui crée l'accès, avec un bouton « Copier pour l'envoyer »</span></div>
+  </div>
+
+  <h3>Créer un accès, pas à pas</h3>
+  <ol class="steps">
+    <li>Ouvrir <b>Gestion des accès</b> (Key User, depuis l'accueil) ou <b>Key Users et STARS</b> sur la fiche de l'église (Espace Technique).</li>
+    <li>Choisir <b>Nouveau Key User</b> ou <b>Nouvel accès STARS</b>.</li>
+    <li>Saisir le nom et l'adresse e-mail. La ville est imposée pour un Key User ; l'Hyper Admin la choisit.</li>
+    <li>Pour un STARS, cocher les modules ou « Tous les modules ».</li>
+    <li>Valider : le mot de passe est créé automatiquement et envoyé (ou affiché une fois).</li>
+  </ol>
+  <h3>Les règles</h3>
+  <table>
+    <tr><th>Règle</th><th>Pourquoi</th></tr>
+    <tr><td>Une adresse e-mail = un seul accès, sur toute la plateforme</td><td>La connexion retrouve la personne sans ambiguïté</td></tr>
+    <tr><td>Un Key User ne voit et ne gère que les accès de sa ville</td><td>Chaque ville reste maîtresse de ses équipes</td></tr>
+    <tr><td>Un Key User ne peut ni bloquer ni supprimer son propre accès</td><td>Éviter de se fermer la porte par erreur</td></tr>
+    <tr><td>Supprimer un accès ne supprime pas les données saisies</td><td>Les fiches restent à l'église</td></tr>
+    <tr><td>Les anciens comptes ne sont jamais modifiés par ces écrans</td><td>Aucune perte de données</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <div class="num">06</div>
+  <h2>Les modules et le parcours d'une personne</h2>
+  <p class="lead">Les modules se suivent comme le parcours d'une personne dans l'église, de sa première visite à son service.</p>
+  <div class="row">
+    <div class="box sky f1"><b>1. Inscription</b><span>formulaire public le jour de la visite (QR code)</span></div><div class="arrow">→</div>
+    <div class="box f1" style="border-color:#bfdbfe;background:#eff6ff"><b>2. Accueil et Intégration</b><span>fiche, présences, chiffres des cultes</span></div><div class="arrow">→</div>
+    <div class="box f1" style="border-color:#e9d5ff;background:#faf5ff"><b>3. Promotions</b><span>promotion du mois d'arrivée, berger, suivi</span></div>
+  </div>
+  <div class="row" style="margin-top:6pt">
+    <div class="box f1" style="border-color:#bbf7d0;background:#f0fdf4"><b>4. Familles d'Impact</b><span>orientation vers la FI la plus proche, présences du jeudi</span></div><div class="arrow">→</div>
+    <div class="box f1" style="border-color:#e9d5ff;background:#faf5ff"><b>5. Discipolat</b><span>familles de disciples, statut de disciple</span></div><div class="arrow">→</div>
+    <div class="box f1" style="border-color:#fef08a;background:#fefce8"><b>6. Ministère des STARS</b><span>service, planning, agenda</span></div>
+  </div>
+  <div class="row" style="margin-top:6pt">
+    <div class="box f1" style="border-color:#fed7aa;background:#fff7ed"><b>MPI</b><span>tour et chaîne de prière</span></div>
+    <div class="box f1" style="border-color:#fecdd3;background:#fff1f2"><b>Évangélisation</b><span>sorties, personnes rencontrées</span></div>
+    <div class="box ind f1"><b>Tableau de bord</b><span>tous les modules, par ville et par période</span></div>
+    <div class="box em f1"><b>Base des fidèles</b><span>toutes les personnes, une seule fiche</span></div>
+  </div>
+
+  <h3>Les e-mails automatiques (à activer par l'Administrateur)</h3>
+  <table>
+    <tr><th>E-mail</th><th>Quand</th><th>À qui</th></tr>
+    <tr><td>Récap des nouveaux arrivants</td><td>Chaque soir, s'il y en a</td><td>Destinataires choisis, par ville</td></tr>
+    <tr><td>Récap des cultes · relance « cultes à saisir »</td><td>Une fois par semaine</td><td>Accueil de chaque ville</td></tr>
+    <tr><td>Relance « fiches à compléter »</td><td>Une fois par semaine</td><td>Suivi des nouveaux</td></tr>
+    <tr><td>Récap direction</td><td>Une fois par semaine</td><td>Direction</td></tr>
+    <tr><td>Identifiants d'un nouvel accès</td><td>À la création, au changement de mot de passe</td><td>La personne concernée</td></tr>
+    <tr><td>Lettre d'encouragement (site public)</td><td>Le jour choisi, chaque semaine</td><td>Les abonnés, désinscription en un clic</td></tr>
+  </table>
+</section>
+
+<section class="page">
+  <div class="num">07</div>
+  <h2>Le site public</h2>
+  <p class="lead">Le site d'Impact Centre Chrétien Dijon est public. Tout son contenu se modifie dans l'Espace Technique, onglet « Site public ».</p>
+  <div class="row">
+    <div class="col f2">
+      <div class="box sky"><b>Accueil</b><span>grande photo, pères spirituels et bergers, vision, programme de la semaine, direct, événements</span></div>
+      <div class="row">
+        <div class="box sky f1"><b>Familles de disciples</b><span>diaporama, prochain rendez-vous, lettre d'encouragement</span></div>
+        <div class="box sky f1"><b>Familles d'Impact</b><span>carte des FI, la plus proche</span></div>
+      </div>
+      <div class="row">
+        <div class="box sky f1"><b>STARS · Formations</b><span>présentation, galeries</span></div>
+        <div class="box sky f1"><b>Nos compétences</b><span>annuaire des métiers, ajout de sa fiche</span></div>
+        <div class="box sky f1"><b>Nos extensions</b><span>les autres églises, sur une carte</span></div>
+      </div>
+    </div>
+    <div class="arrow">→</div>
+    <div class="col f1">
+      <div class="box"><b>Dons</b><span>lien vers la plateforme de dons de l'église</span></div>
+      <div class="box ros"><b>My Events Church</b><span>lien vers les événements</span></div>
+      <div class="box ind"><b>Se connecter</b><span>bouton discret en bas de page → page de connexion de l'application</span></div>
+    </div>
+  </div>
+  <h3>Ce qui relie le site et l'application</h3>
+  <table>
+    <tr><th>Sur le site</th><th>Dans l'application</th></tr>
+    <tr><td>Carte des Familles d'Impact</td><td>Les FI et leur position, tenues dans le module Familles d'Impact</td></tr>
+    <tr><td>Nos compétences</td><td>La Matrice de compétence : les fiches ajoutées depuis le site, modérées dans l'Espace Technique</td></tr>
+    <tr><td>Lettre d'encouragement</td><td>Les abonnés et les envois, dans l'Espace Technique</td></tr>
+    <tr><td>Programme et événements</td><td>Le programme saisi dans l'Espace Technique ; les événements de My Events Church</td></tr>
+  </table>
+  <div class="note warn">Les pages publiques montrent des informations sans connexion (par exemple les fiches de compétences dont la personne a accepté la publication). Le site est exclu des moteurs de recherche tant que vous ne décidez pas l'inverse.</div>
+</section>
+
+<section class="page">
+  <div class="num">08</div>
+  <h2>Plusieurs églises sur la même plateforme</h2>
+  <p class="lead">L'Hyper Admin peut accueillir d'autres églises. Chacune a ses propres données, ses accès et ses modules, sans jamais voir celles des autres.</p>
+  <div class="row">
+    <div class="box dark f1"><b>Registre de la plateforme</b><span>la liste des églises, leurs modules, le site public, les accès communs, le journal de l'Espace Technique</span></div>
+  </div>
+  <div class="down">▼</div>
+  <div class="row">
+    <div class="box em f1"><b>ICC BFC-Italie</b><span>église d'origine · ses tables actuelles, inchangées · ne peut pas être suspendue</span></div>
+    <div class="box em f1"><b>Église B</b><span>ses propres tables · son Administrateur · ses Key Users et STARS</span></div>
+    <div class="box em f1"><b>Église C</b><span>idem · peut être suspendue (données gardées)</span></div>
+  </div>
+  <h3>Ce que l'Hyper Admin règle par église</h3>
+  <ol class="steps">
+    <li><b>Créer</b> l'église : nom, villes, compte Administrateur, modules activés.</li>
+    <li><b>Activer ou couper un module</b> : il disparaît des menus et le serveur le bloque.</li>
+    <li><b>Suspendre ou réactiver</b> : plus personne ne se connecte, les données restent.</li>
+    <li><b>Créer les Key Users et les STARS</b> de chaque ville.</li>
+    <li><b>Coupler My Events Church</b> : la carte « Événements » apparaît sur l'accueil.</li>
+    <li><b>Ouvrir l'espace</b> de l'église en tant qu'Administrateur, ou y passer depuis l'Espace Gestion.</li>
+  </ol>
+</section>
+
+<section class="page">
+  <div class="num">09</div>
+  <h2>Données et sécurité</h2>
+  <p class="lead">Les principes appliqués pour ne jamais perdre de données et ne montrer que ce qu'il faut.</p>
+  <div class="row">
+    <div class="box em f1"><b>Rien n'est effacé sans le vouloir</b><ul><li>Les nouvelles fonctions utilisent de nouvelles tables</li><li>L'import ajoute et complète, sans écraser ni supprimer, avec une sauvegarde téléchargée avant</li><li>L'ancien import qui effaçait tout est désactivé</li><li>Les anciens comptes restent comme fiches</li></ul></div>
+    <div class="box ind f1"><b>Chacun voit ce qu'il doit voir</b><ul><li>Contrôle sur le serveur à chaque demande</li><li>Ville de l'accès appliquée à toutes les pages</li><li>Modules des STARS vérifiés à chaque demande</li><li>Blocage effectif immédiatement</li></ul></div>
+  </div>
+  <div class="row" style="margin-top:8pt">
+    <div class="box f1"><b>Mots de passe</b><ul><li>Jamais stockés en clair (empreinte chiffrée)</li><li>Créés automatiquement, 10 caractères</li><li>Identifiants Hyper Admin hors du code, dans les réglages protégés de l'hébergeur</li></ul></div>
+    <div class="box f1"><b>Traçabilité</b><ul><li>Journal des connexions, refus et modifications (sans le contenu des fiches)</li><li>Journal des actions de l'Espace Technique</li><li>Page « Utilisation de l'appli » : fréquentation et erreurs</li></ul></div>
+  </div>
+  <div class="note warn">Bonnes pratiques : changer régulièrement le mot de passe Hyper Admin, couper les accès communs dès que les Key Users sont en place, et bloquer sans attendre l'accès d'une personne qui quitte son service.</div>
+</section>
+
+<section class="page">
+  <div class="num">10</div>
+  <h2>Ce qui reste à brancher</h2>
+  <table>
+    <tr><th>Élément</th><th>Effet tant que ce n'est pas fait</th><th>Qui</th></tr>
+    <tr><td>Clé d'envoi d'e-mails et adresse d'expédition (après le nom de domaine)</td><td>Aucun e-mail ne part ; les identifiants s'affichent une fois à l'écran</td><td>Vous, dans les réglages de l'hébergeur</td></tr>
+    <tr><td>Création des Key Users de chaque ville</td><td>Les équipes utilisent encore les accès communs</td><td>Hyper Admin</td></tr>
+    <tr><td>Coupure des accès communs</td><td>L'identifiant partagé fonctionne toujours</td><td>Hyper Admin, une fois les Key Users créés</td></tr>
+    <tr><td>Nom de domaine de l'église</td><td>Le site reste à l'adresse actuelle</td><td>Vous</td></tr>
+    <tr><td>Couplage My Events Church</td><td>La carte « Événements » n'apparaît pas</td><td>Hyper Admin</td></tr>
+  </table>
+  <p class="small" style="margin-top:14pt">Pour le détail écran par écran, voir le <b>Guide d'utilisation</b> (téléchargeable depuis la page de connexion et l'accueil).</p>
+</section>
+
+</body>
+</html>

@@ -23,6 +23,15 @@ export default function ChoixVillePage() {
     setEnCours(ville); setErreur('');
     try {
       await chooseCity(ville);
+      const t = localStorage.getItem('token');
+      const rv = await fetch('/api/acces/moi', { headers: { Authorization: `Bearer ${t}` } }).catch(() => null);
+      if (rv && rv.status === 401) {
+        const dv = await rv.json().catch(() => ({}));
+        closeSession();
+        try { sessionStorage.setItem('gate_message', dv.detail || 'Cet accès a été désactivé.'); } catch { /* */ }
+        window.location.href = '/';
+        return;
+      }
       window.location.href = '/';
     } catch (e) {
       setErreur(e.message);

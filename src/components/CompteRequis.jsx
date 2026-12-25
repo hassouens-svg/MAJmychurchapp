@@ -30,6 +30,8 @@ export function accesSessionAutorise(roles) {
  */
 export default function CompteRequis({ roles = ROLES.SUPER_ADMIN, titre = 'Espace protégé', children }) {
   const compte = currentAccount();
+  // Accès STARS : seulement ses modules ; le pilotage est réservé aux Key Users
+  if (compte?.niveau === 'stars') return <HorsAcces titre={titre} />;
   if (compte ? roles.includes(compte.role) : accesSessionAutorise(roles)) return children;
   return <ConnexionCompte roles={roles} titre={titre} compte={compte} />;
 }
@@ -115,6 +117,19 @@ function ConnexionCompte({ roles, titre, compte }) {
           </form>
         </div>
       </main>
+    </div>
+  );
+}
+
+export function HorsAcces({ titre }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#f5f6fa] px-4">
+      <div className="max-w-md rounded-lg border bg-white p-6 text-center shadow-sm">
+        <LockKeyhole className="mx-auto h-8 w-8 text-slate-400" />
+        <h1 className="mt-3 text-lg font-semibold text-slate-900">{titre}</h1>
+        <p className="mt-2 text-sm text-slate-600">Cette page ne fait pas partie de votre accès STARS. Demandez au Key User de votre ville si vous en avez besoin.</p>
+        <a href="/" className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-[hsl(var(--primary))] px-4 text-sm font-medium text-white"><ArrowLeft className="h-4 w-4" />Mes modules</a>
+      </div>
     </div>
   );
 }
