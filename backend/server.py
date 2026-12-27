@@ -162,6 +162,8 @@ api_router.include_router(fi_router)
 api_router.include_router(evangelisation_router)
 api_router.include_router(notifications_router)
 api_router.include_router(uploads_router)
+from routers.stars_collectes import router as stars_collectes_router
+api_router.include_router(stars_collectes_router)  # plannings d'événement à remplir par lien
 from routers.stars_programme import router as stars_programme_router
 api_router.include_router(stars_programme_router)  # avant stars_router : chemins plus précis
 api_router.include_router(stars_router)

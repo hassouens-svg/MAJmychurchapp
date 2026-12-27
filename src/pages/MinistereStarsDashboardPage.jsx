@@ -8,7 +8,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { Users, TrendingUp, Star, Calendar, Eye, UserCheck, ArrowLeft, Search, Plus, Table, Download, ClipboardList, CalendarDays } from 'lucide-react';
+import { Users, TrendingUp, Star, Calendar, Eye, UserCheck, ArrowLeft, Search, Plus, Table, Download, ClipboardList, CalendarDays, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSelectedCity } from '../contexts/SelectedCityContext';
 import jsPDF from 'jspdf';
@@ -510,6 +510,9 @@ const MinistereStarsDashboardPage = () => {
             </Button>
             <Button variant="outline" onClick={() => navigate(`/ministere-stars/agenda${(villeFromUrl || cityDisplay) ? `?ville=${encodeURIComponent(villeFromUrl || cityDisplay)}` : ''}`)} data-testid="stars-agenda">
               <CalendarDays className="h-4 w-4 mr-2" />Agenda annuel
+            </Button>
+            <Button variant="outline" onClick={() => navigate(`/ministere-stars/plannings-evenements${(villeFromUrl || cityDisplay) ? `?ville=${encodeURIComponent(villeFromUrl || cityDisplay)}` : ''}`)} className="border-indigo-200 text-indigo-700" data-testid="stars-plannings-evenements">
+              <Link2 className="h-4 w-4 mr-2" />Plannings d&apos;événement (lien)
             </Button>
           </div>
         </div>

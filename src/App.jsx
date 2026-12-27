@@ -28,6 +28,8 @@ const MatriceFormulairePage = lazy(() => import('./pages/MatriceFormulairePage')
 const MatriceGestionPage = lazy(() => import('./pages/MatriceGestionPage'));
 const StarsPlanningPage = lazy(() => import('./pages/StarsPlanningPage'));
 const StarsAgendaPage = lazy(() => import('./pages/StarsAgendaPage'));
+const StarsPlanningsEvenementsPage = lazy(() => import('./pages/StarsPlanningsEvenementsPage'));
+const PlanningStarsPublicPage = lazy(() => import('./pages/PlanningStarsPublicPage'));
 const FIAffectationsPage = lazy(() => import('./pages/FIAffectationsPage'));
 const PromotionsPage = lazy(() => import('./pages/PromotionsPage'));
 const PromotionDetailPage = lazy(() => import('./pages/PromotionDetailPage'));
@@ -177,6 +179,8 @@ function App() {
           <Route path="/ministere-stars-login" element={<MinistereStarsLoginPage />} />
           <Route path="/ministere-stars/planning" element={<StarsPlanningPage />} />
           <Route path="/ministere-stars/agenda" element={<StarsAgendaPage />} />
+          <Route path="/ministere-stars/plannings-evenements" element={<StarsPlanningsEvenementsPage />} />
+          <Route path="/planning-stars/:jeton" element={<PlanningStarsPublicPage />} />
           <Route path="/ministere-stars/dashboard" element={<MinistereStarsDashboardPage />} />
           <Route path="/ministere-stars/:ville" element={<MinistereStarsDashboardPage />} />
           <Route path="/ministere-stars/departement/:departement" element={<MinistereStarsDepartementPage />} />

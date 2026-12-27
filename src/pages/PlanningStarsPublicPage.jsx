@@ -1,0 +1,223 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { CalendarDays, Check, ChevronLeft, Loader2, MapPin, Search, UserPlus, Users } from 'lucide-react';
+import { enteteEglise } from '../lib/eglise';
+import { couleurDept, dateLongue } from '../lib/stars';
+
+/**
+ * Lien public d'un planning d'événement STARS : chacun choisit son département, son nom
+ * (ou l'écrit s'il n'est pas dans la liste), son rôle et un commentaire.
+ */
+const API = `${import.meta.env.VITE_BACKEND_URL || ''}/api/public/stars-planning`;
+const champ = 'h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-[15px] text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15';
+const sansAccent = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export default function PlanningStarsPublicPage() {
+  const { jeton } = useParams();
+  const [p, setP] = useState(null);
+  const [erreur, setErreur] = useState('');
+  const [dept, setDept] = useState('');
+  const [rechercheDept, setRechercheDept] = useState('');
+  const [starId, setStarId] = useState('');
+  const [manuel, setManuel] = useState(false);
+  const [nom, setNom] = useState('');
+  const [role, setRole] = useState('');
+  const [commentaire, setCommentaire] = useState('');
+  const [moments, setMoments] = useState([]);
+  const [envoi, setEnvoi] = useState(false);
+  const [fini, setFini] = useState(null);
+  const [message, setMessage] = useState('');
+
+  const charger = () => fetch(`${API}/${encodeURIComponent(jeton)}`, { headers: enteteEglise() })
+    .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.detail || 'Lien introuvable.'); return d; })
+    .then((d) => { setP(d); document.title = d.titre; })
+    .catch((e) => setErreur(e.message));
+  useEffect(() => { charger(); }, [jeton]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const d = useMemo(() => p?.departements.find((x) => x.nom === dept), [p, dept]);
+  const depts = useMemo(() => (p?.departements || []).filter((x) => sansAccent(x.nom).includes(sansAccent(rechercheDept))), [p, rechercheDept]);
+
+  const recommencer = () => { setFini(null); setDept(''); setStarId(''); setManuel(false); setNom(''); setRole(''); setCommentaire(''); setMoments([]); setMessage(''); };
+  const choisirDept = (n) => { setDept(n); setStarId(''); setManuel(false); setNom(''); setMessage(''); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+  const envoyer = async (e) => {
+    e.preventDefault();
+    setMessage('');
+    if (!starId && !nom.trim()) { setMessage('Choisissez votre nom ou écrivez-le.'); return; }
+    if (p.moments?.length && !moments.length) { setMessage('Choisissez au moins un moment.'); return; }
+    setEnvoi(true);
+    try {
+      const r = await fetch(`${API}/${encodeURIComponent(jeton)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...enteteEglise() },
+        body: JSON.stringify({ departement: dept, star_id: starId || null, nom: starId ? '' : nom.trim(), role, commentaire, moments }),
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(res.detail || 'Envoi impossible.');
+      setFini(res);
+      charger();
+    } catch (err) { setMessage(err.message); } finally { setEnvoi(false); }
+  };
+
+  if (erreur) {
+    return <Cadre><div className="rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-black/5"><p className="text-lg font-semibold text-slate-900">{erreur}</p><p className="mt-2 text-sm text-slate-500">Demandez le bon lien au responsable de votre département.</p></div></Cadre>;
+  }
+  if (!p) return <Cadre><div className="flex justify-center py-24"><Loader2 className="h-8 w-8 animate-spin text-indigo-600" /></div></Cadre>;
+
+  const entete = (
+    <header className="mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-700 via-indigo-600 to-violet-600 p-6 text-white shadow-lg sm:p-8">
+      <p className="text-xs font-semibold uppercase tracking-[.18em] text-white/70">Ministère des STARS · {p.ville}</p>
+      <h1 className="mt-2 text-2xl font-bold leading-tight sm:text-3xl">{p.titre}</h1>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/85">
+        {p.date && <span className="flex items-center gap-1.5"><CalendarDays className="h-4 w-4" />{dateLongue(p.date)}</span>}
+        <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" />{p.ville}</span>
+      </div>
+      {p.description && <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-white/90">{p.description}</p>}
+    </header>
+  );
+
+  if (!p.actif) return <Cadre>{entete}<div className="rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-black/5"><p className="text-lg font-semibold">Les inscriptions sont fermées.</p><p className="mt-1 text-sm text-slate-500">Contactez votre responsable si vous devez être ajouté.</p></div></Cadre>;
+
+  if (fini) {
+    return (
+      <Cadre>
+        {entete}
+        <div className="rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-black/5" data-testid="planning-merci">
+          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600"><Check className="h-8 w-8" /></span>
+          <p className="mt-4 text-xl font-bold text-slate-900">Merci {fini.nom.split(' ')[0]} !</p>
+          <p className="mt-1 text-slate-600">{fini.mise_a_jour ? 'Votre inscription a été mise à jour' : 'Vous êtes inscrit'} au département <b>{fini.departement}</b>.</p>
+          <button type="button" onClick={recommencer} className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl border border-slate-200 px-5 font-medium text-slate-700 hover:bg-slate-50">
+            <UserPlus className="h-4 w-4" />Inscrire une autre personne
+          </button>
+        </div>
+      </Cadre>
+    );
+  }
+
+  // Étape 1 : le département
+  if (!dept) {
+    return (
+      <Cadre>
+        {entete}
+        <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5 sm:p-6">
+          <h2 className="text-lg font-bold text-slate-900">1. Votre département</h2>
+          {p.departements.length > 8 && (
+            <div className="relative mt-4">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input className={`${champ} pl-11`} placeholder="Rechercher un département" value={rechercheDept} onChange={(e) => setRechercheDept(e.target.value)} />
+            </div>
+          )}
+          <div className="mt-4 grid gap-2 sm:grid-cols-2" data-testid="planning-departements">
+            {depts.map((x) => {
+              const c = couleurDept(x.nom);
+              return (
+                <button key={x.nom} type="button" onClick={() => choisirDept(x.nom)}
+                  className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-slate-200 px-4 py-3 text-left transition hover:border-indigo-300 hover:bg-indigo-50/50">
+                  <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: c.fort }} />
+                  <span className="flex-1 font-semibold text-slate-900">{x.nom}</span>
+                  {!!x.inscrits.length && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">{x.inscrits.length} inscrit{x.inscrits.length > 1 ? 's' : ''}</span>}
+                </button>
+              );
+            })}
+            {!depts.length && <p className="py-6 text-center text-sm text-slate-500 sm:col-span-2">Aucun département trouvé.</p>}
+          </div>
+        </section>
+      </Cadre>
+    );
+  }
+
+  // Étape 2 : nom, rôle, commentaire
+  const c = couleurDept(dept);
+  return (
+    <Cadre>
+      {entete}
+      <form onSubmit={envoyer} className="space-y-5 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5 sm:p-6">
+        <button type="button" onClick={() => setDept('')} className="-ml-1 flex items-center gap-1 text-sm font-medium text-indigo-700 hover:underline"><ChevronLeft className="h-4 w-4" />Changer de département</button>
+        <div className="flex items-center gap-3 rounded-2xl px-4 py-3" style={{ background: c.doux }}>
+          <span className="h-8 w-1.5 rounded-full" style={{ background: c.fort }} />
+          <p className="text-lg font-bold" style={{ color: c.fort }}>{dept}</p>
+        </div>
+
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">2. Votre nom</h2>
+          {!!d?.membres.length && !manuel && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2" data-testid="planning-membres">
+              {d.membres.map((m) => (
+                <button key={m.id} type="button" onClick={() => setStarId(m.id)} aria-pressed={starId === m.id}
+                  className={`flex min-h-[48px] items-center gap-3 rounded-xl border px-4 text-left text-[15px] transition ${starId === m.id ? 'border-indigo-600 bg-indigo-50 font-semibold text-indigo-900 ring-2 ring-indigo-600/20' : 'border-slate-200 hover:bg-slate-50'}`}>
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${starId === m.id ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300'}`}>{starId === m.id && <Check className="h-3 w-3" />}</span>
+                  {m.nom}
+                </button>
+              ))}
+            </div>
+          )}
+          {(manuel || !d?.membres.length) ? (
+            <div className="mt-3">
+              <input className={champ} placeholder="Prénom et nom" value={nom} onChange={(e) => setNom(e.target.value)} autoFocus={manuel} data-testid="planning-nom" />
+              {!!d?.membres.length && <button type="button" onClick={() => { setManuel(false); setNom(''); }} className="mt-2 text-sm text-indigo-700 hover:underline">Revenir à la liste</button>}
+            </div>
+          ) : (
+            <button type="button" onClick={() => { setManuel(true); setStarId(''); }} className="mt-3 flex items-center gap-2 text-sm font-medium text-indigo-700 hover:underline" data-testid="planning-pas-dans-liste">
+              <UserPlus className="h-4 w-4" />Mon nom n&apos;est pas dans la liste
+            </button>
+          )}
+        </div>
+
+        {!!p.moments?.length && (
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">3. Quand servez-vous ?</h2>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {p.moments.map((m) => {
+                const on = moments.includes(m);
+                return (
+                  <button key={m} type="button" aria-pressed={on} onClick={() => setMoments((l) => (on ? l.filter((x) => x !== m) : [...l, m]))}
+                    className={`min-h-[44px] rounded-full border px-4 text-sm font-medium transition ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>{m}</button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-slate-800">Votre rôle</span>
+            <input className={champ} list="roles-planning" placeholder="ex. Régie, cadreur, accueil…" value={role} onChange={(e) => setRole(e.target.value)} data-testid="planning-role" />
+            <datalist id="roles-planning">{(p.roles || []).map((r) => <option key={r} value={r} />)}</datalist>
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1.5 block text-sm font-semibold text-slate-800">Commentaire <span className="font-normal text-slate-500">(facultatif)</span></span>
+            <textarea className={`${champ} h-24 py-3`} placeholder="Disponibilités, contraintes, remarques…" value={commentaire} onChange={(e) => setCommentaire(e.target.value)} />
+          </label>
+        </div>
+
+        {message && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700" role="alert">{message}</p>}
+        <button type="submit" disabled={envoi} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60" data-testid="planning-envoyer">
+          {envoi ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />}Valider mon inscription
+        </button>
+
+        {!!d?.inscrits.length && (
+          <div className="border-t pt-5">
+            <p className="flex items-center gap-2 text-sm font-semibold text-slate-700"><Users className="h-4 w-4" />Déjà inscrits dans ce département ({d.inscrits.length})</p>
+            <ul className="mt-3 space-y-1.5 text-sm">
+              {d.inscrits.map((x, k) => (
+                <li key={`${x.nom}-${k}`} className="flex flex-wrap items-baseline gap-x-2 rounded-lg bg-slate-50 px-3 py-2">
+                  <span className="font-medium text-slate-900">{x.nom}</span>
+                  {x.role && <span className="text-slate-600">· {x.role}</span>}
+                  {!!x.moments?.length && <span className="text-xs text-slate-500">({x.moments.join(', ')})</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </form>
+    </Cadre>
+  );
+}
+
+function Cadre({ children }) {
+  return (
+    <div className="min-h-screen bg-slate-100 px-4 py-6 sm:py-10">
+      <div className="mx-auto max-w-2xl">{children}</div>
+      <p className="mt-8 text-center text-xs text-slate-400">Planning de service STARS</p>
+    </div>
+  );
+}

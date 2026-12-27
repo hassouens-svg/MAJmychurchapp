@@ -10,7 +10,7 @@ const ChoixVillePage = lazy(() => import('../pages/ChoixVillePage'));
 
 /** Formulaires publics (QR codes) qui restent accessibles sans connexion. */
 const PUBLIC_PATHS = ['/register', '/recensement-stars', '/recensement-stars/merci', '/matrice-competences', '/matrice-competences/ajouter', '/hyper-admin'];
-const estPublic = (p) => PUBLIC_PATHS.includes(p) || p === '/site' || p.startsWith('/site/');
+const estPublic = (p) => PUBLIC_PATHS.includes(p) || p === '/site' || p.startsWith('/site/') || p.startsWith('/planning-stars/');
 
 export default function AccessGate({ children }) {
   const { pathname } = useLocation();

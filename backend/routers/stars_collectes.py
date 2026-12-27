@@ -1,0 +1,257 @@
+"""
+STARS — plannings d'événement à remplir par lien.
+
+Un responsable crée un planning (ex. « Planning de service Nuit de la Traversée ») pour sa ville et copie son lien.
+Chaque STAR ouvre le lien, choisit son département, son nom (ou l'écrit s'il n'est pas dans la liste),
+son rôle et un commentaire. Le tableau de bord STARS affiche le planning complet, exportable en PDF.
+
+Nouvelles collections uniquement : « stars_collectes » (les plannings) et « stars_collecte_reponses » (les inscriptions).
+"""
+import secrets
+import uuid
+from datetime import datetime, timezone
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from routers.stars_programme import DEPARTEMENTS_BASE, _auteur, _date, _ville
+from utils.auth import get_current_user
+from utils.database import db
+
+router = APIRouter()
+
+_MAX_TEXTE = 300
+
+
+def _maintenant() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _propre(t: Optional[str], n: int = _MAX_TEXTE) -> str:
+    return " ".join((t or "").split())[:n]
+
+
+def _liste(l: Optional[List[str]], n: int = 40) -> List[str]:
+    return list(dict.fromkeys(_propre(x, 80) for x in (l or []) if x and _propre(x, 80)))[:n]
+
+
+async def _departements_ville(ville: str) -> List[str]:
+    """Départements connus pour la ville (base, STARS recensées, départements ajoutés)."""
+    stars = await db.stars.find({"ville": ville}, {"_id": 0, "departements": 1}).to_list(None)
+    custom = await db.stars_departements_custom.find({}, {"_id": 0, "nom": 1}).to_list(None)
+    noms = set(DEPARTEMENTS_BASE) | {c.get("nom") for c in custom}
+    for s in stars:
+        noms |= set(s.get("departements") or [])
+    return sorted((n for n in noms if n and not n.startswith("EJP")), key=str.lower)
+
+
+async def _collecte(cid: str, user: dict) -> dict:
+    c = await db.stars_collectes.find_one({"id": cid}, {"_id": 0})
+    if not c:
+        raise HTTPException(status_code=404, detail="Planning introuvable.")
+    # Accès ville et Key User / STARS : uniquement les plannings de leur ville
+    limite = user.get("acces") == "ville" or user.get("role") == "responsable_eglise"
+    if limite and user.get("city") and c["ville"] != user.get("city"):
+        raise HTTPException(status_code=404, detail="Planning introuvable.")
+    return c
+
+
+# --------------------------------------------------------------------------- gestion (connecté)
+
+class NouvelleCollecte(BaseModel):
+    ville: Optional[str] = None
+    titre: str
+    description: str = ""
+    date: Optional[str] = None
+    departements: List[str] = Field(default_factory=list)  # vide : tous les départements
+    moments: List[str] = Field(default_factory=list)       # créneaux facultatifs (ex. « Samedi 20h-minuit »)
+    roles: List[str] = Field(default_factory=list)         # rôles proposés (ex. Régie, Cadreur)
+
+
+class MajCollecte(BaseModel):
+    titre: Optional[str] = None
+    description: Optional[str] = None
+    date: Optional[str] = None
+    departements: Optional[List[str]] = None
+    moments: Optional[List[str]] = None
+    roles: Optional[List[str]] = None
+    actif: Optional[bool] = None
+
+
+@router.get("/stars/programme/collectes")
+async def lister(ville: Optional[str] = None, user: dict = Depends(get_current_user)):
+    v = _ville(user, ville)
+    collectes = await db.stars_collectes.find({"ville": v}, {"_id": 0}).to_list(None)
+    reps = await db.stars_collecte_reponses.find({"collecte_id": {"$in": [c["id"] for c in collectes]}},
+                                                 {"_id": 0, "collecte_id": 1}).to_list(None) if collectes else []
+    nb = {}
+    for r in reps:
+        nb[r["collecte_id"]] = nb.get(r["collecte_id"], 0) + 1
+    for c in collectes:
+        c["inscriptions"] = nb.get(c["id"], 0)
+    return {"ville": v, "collectes": sorted(collectes, key=lambda c: c.get("cree_le", ""), reverse=True),
+            "departements": await _departements_ville(v)}
+
+
+@router.post("/stars/programme/collectes")
+async def creer(data: NouvelleCollecte, user: dict = Depends(get_current_user)):
+    v = _ville(user, data.ville)
+    titre = _propre(data.titre, 120)
+    if not titre:
+        raise HTTPException(status_code=400, detail="Donnez un titre au planning.")
+    doc = {
+        "id": uuid.uuid4().hex, "jeton": secrets.token_urlsafe(9), "ville": v, "titre": titre,
+        "description": _propre(data.description, 600), "date": _date(data.date) if data.date else "",
+        "departements": _liste(data.departements, 80), "moments": _liste(data.moments), "roles": _liste(data.roles, 60),
+        "actif": True, "cree_le": _maintenant(), "cree_par": _auteur(user),
+    }
+    await db.stars_collectes.insert_one(dict(doc))
+    doc["inscriptions"] = 0
+    return doc
+
+
+@router.put("/stars/programme/collectes/{cid}")
+async def modifier(cid: str, data: MajCollecte, user: dict = Depends(get_current_user)):
+    c = await _collecte(cid, user)
+    maj = {}
+    if data.titre is not None:
+        if not _propre(data.titre, 120):
+            raise HTTPException(status_code=400, detail="Donnez un titre au planning.")
+        maj["titre"] = _propre(data.titre, 120)
+    if data.description is not None:
+        maj["description"] = _propre(data.description, 600)
+    if data.date is not None:
+        maj["date"] = _date(data.date) if data.date else ""
+    for k, n in (("departements", 80), ("moments", 40), ("roles", 60)):
+        if getattr(data, k) is not None:
+            maj[k] = _liste(getattr(data, k), n)
+    if data.actif is not None:
+        maj["actif"] = bool(data.actif)
+    if maj:
+        maj["maj_le"] = _maintenant()
+        await db.stars_collectes.update_one({"id": c["id"]}, {"$set": maj})
+    return {**c, **maj}
+
+
+@router.delete("/stars/programme/collectes/{cid}")
+async def supprimer(cid: str, user: dict = Depends(get_current_user)):
+    c = await _collecte(cid, user)
+    await db.stars_collecte_reponses.delete_many({"collecte_id": c["id"]})
+    await db.stars_collectes.delete_one({"id": c["id"]})
+    return {"ok": True}
+
+
+@router.get("/stars/programme/collectes/{cid}/reponses")
+async def reponses(cid: str, user: dict = Depends(get_current_user)):
+    c = await _collecte(cid, user)
+    reps = await db.stars_collecte_reponses.find({"collecte_id": c["id"]}, {"_id": 0}).to_list(None)
+    reps.sort(key=lambda r: (r.get("departement", "").lower(), r.get("nom", "").lower()))
+    return {"collecte": c, "reponses": reps}
+
+
+class Reponse(BaseModel):
+    departement: str
+    star_id: Optional[str] = None
+    nom: str = ""
+    role: str = ""
+    commentaire: str = ""
+    moments: List[str] = Field(default_factory=list)
+
+
+async def _enregistrer(c: dict, r: Reponse, auteur: str, rid: Optional[str] = None) -> dict:
+    dept = _propre(r.departement, 80)
+    if not dept:
+        raise HTTPException(status_code=400, detail="Choisissez votre département.")
+    if c.get("departements") and dept not in c["departements"]:
+        raise HTTPException(status_code=400, detail="Ce département ne fait pas partie de ce planning.")
+    nom, star_id = _propre(r.nom, 80), None
+    if r.star_id:
+        s = await db.stars.find_one({"id": r.star_id, "ville": c["ville"]}, {"_id": 0, "id": 1, "prenom": 1, "nom": 1})
+        if s:
+            star_id = s["id"]
+            nom = f"{(s.get('prenom') or '').strip()} {(s.get('nom') or '').strip()}".strip() or nom
+    if not nom:
+        raise HTTPException(status_code=400, detail="Indiquez votre nom.")
+    moments = [m for m in _liste(r.moments) if not c.get("moments") or m in c["moments"]]
+    doc = {"collecte_id": c["id"], "departement": dept, "star_id": star_id, "nom": nom,
+           "role": _propre(r.role, 80), "commentaire": _propre(r.commentaire, 500), "moments": moments}
+    # Une même personne n'apparaît qu'une fois par département : la nouvelle réponse remplace l'ancienne
+    existant = None
+    if rid:
+        existant = await db.stars_collecte_reponses.find_one({"id": rid, "collecte_id": c["id"]}, {"_id": 0})
+        if not existant:
+            raise HTTPException(status_code=404, detail="Inscription introuvable.")
+    else:
+        cle = {"collecte_id": c["id"], "departement": dept, **({"star_id": star_id} if star_id else {"nom": nom})}
+        existant = await db.stars_collecte_reponses.find_one(cle, {"_id": 0})
+    if existant:
+        doc.update(maj_le=_maintenant(), maj_par=auteur)
+        await db.stars_collecte_reponses.update_one({"id": existant["id"]}, {"$set": doc})
+        return {**existant, **doc, "mise_a_jour": True}
+    doc.update(id=uuid.uuid4().hex, cree_le=_maintenant(), cree_par=auteur)
+    await db.stars_collecte_reponses.insert_one(dict(doc))
+    return {**doc, "mise_a_jour": False}
+
+
+@router.post("/stars/programme/collectes/{cid}/reponses")
+async def ajouter_reponse(cid: str, r: Reponse, user: dict = Depends(get_current_user)):
+    c = await _collecte(cid, user)
+    return await _enregistrer(c, r, _auteur(user))
+
+
+@router.put("/stars/programme/collectes/{cid}/reponses/{rid}")
+async def modifier_reponse(cid: str, rid: str, r: Reponse, user: dict = Depends(get_current_user)):
+    c = await _collecte(cid, user)
+    return await _enregistrer(c, r, _auteur(user), rid)
+
+
+@router.delete("/stars/programme/collectes/{cid}/reponses/{rid}")
+async def supprimer_reponse(cid: str, rid: str, user: dict = Depends(get_current_user)):
+    c = await _collecte(cid, user)
+    await db.stars_collecte_reponses.delete_one({"id": rid, "collecte_id": c["id"]})
+    return {"ok": True}
+
+
+# --------------------------------------------------------------------------- lien public (sans connexion)
+
+async def _publique(jeton: str) -> dict:
+    c = await db.stars_collectes.find_one({"jeton": jeton}, {"_id": 0}) if jeton and len(jeton) <= 40 else None
+    if not c:
+        raise HTTPException(status_code=404, detail="Ce lien de planning n'existe pas ou a été supprimé.")
+    return c
+
+
+@router.get("/public/stars-planning/{jeton}")
+async def lire_public(jeton: str):
+    c = await _publique(jeton)
+    depts = c.get("departements") or await _departements_ville(c["ville"])
+    stars = await db.stars.find({"ville": c["ville"], "statut": {"$ne": "inactif"}},
+                                {"_id": 0, "id": 1, "prenom": 1, "nom": 1, "departements": 1}).to_list(None)
+    membres = {d: [] for d in depts}
+    for s in stars:
+        for d in s.get("departements") or []:
+            if d in membres:
+                membres[d].append({"id": s["id"], "nom": f"{(s.get('prenom') or '').strip()} {(s.get('nom') or '').strip()}".strip()})
+    for d in membres:
+        membres[d].sort(key=lambda x: x["nom"].lower())
+    reps = await db.stars_collecte_reponses.find({"collecte_id": c["id"]}, {"_id": 0, "departement": 1, "nom": 1, "role": 1, "moments": 1}).to_list(None)
+    inscrits = {}
+    for r in reps:
+        inscrits.setdefault(r["departement"], []).append({"nom": r["nom"], "role": r.get("role", ""), "moments": r.get("moments", [])})
+    return {
+        "titre": c["titre"], "description": c.get("description", ""), "date": c.get("date", ""), "ville": c["ville"],
+        "actif": c.get("actif", True), "moments": c.get("moments", []), "roles": c.get("roles", []),
+        "departements": [{"nom": d, "membres": membres.get(d, []), "inscrits": inscrits.get(d, [])} for d in depts],
+    }
+
+
+@router.post("/public/stars-planning/{jeton}")
+async def repondre_public(jeton: str, r: Reponse):
+    c = await _publique(jeton)
+    if not c.get("actif", True):
+        raise HTTPException(status_code=403, detail="Les inscriptions à ce planning sont fermées.")
+    if await db.stars_collecte_reponses.count_documents({"collecte_id": c["id"]}) >= 2000:
+        raise HTTPException(status_code=429, detail="Ce planning est complet.")
+    doc = await _enregistrer(c, r, "lien public")
+    return {"ok": True, "mise_a_jour": doc["mise_a_jour"], "nom": doc["nom"], "departement": doc["departement"]}

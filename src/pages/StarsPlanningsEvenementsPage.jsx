@@ -1,0 +1,372 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowLeft, CalendarDays, Copy, Download, ExternalLink, LayoutGrid, Link2, Loader2, Lock, Pencil, Plus, RefreshCw, Rows3, Trash2, Unlock, Users,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import AppShell from '../components/AppShell';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { lienPublic } from '../lib/eglise';
+import { couleurDept, dateLongue, starsApi, useVilleStars } from '../lib/stars';
+
+/** Plannings d'événement à remplir par lien (ex. « Planning de service Nuit de la Traversée »). */
+
+const bouton = 'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50';
+const champ = 'h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15';
+const lien = (c) => lienPublic(`/planning-stars/${c.jeton}`);
+const lignes = (t) => (t || '').split('\n').map((x) => x.trim()).filter(Boolean);
+
+function copier(c) {
+  navigator.clipboard.writeText(lien(c)).then(() => toast.success('Lien copié : envoyez-le aux STARS.'), () => toast.error('Copie impossible.'));
+}
+
+function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) {
+  const [f, setF] = useState(null);
+  const [tous, setTous] = useState(true);
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => {
+    if (!ouvert) return;
+    const i = initial || {};
+    setF({ titre: i.titre || '', date: i.date || '', description: i.description || '', departements: i.departements || [],
+      moments: (i.moments || []).join('\n'), roles: (i.roles || []).join('\n') });
+    setTous(!(i.departements || []).length);
+  }, [ouvert, initial]);
+  if (!f) return null;
+  const basculer = (d) => setF((x) => ({ ...x, departements: x.departements.includes(d) ? x.departements.filter((y) => y !== d) : [...x.departements, d] }));
+  const valider = async (e) => {
+    e.preventDefault();
+    if (!f.titre.trim()) { toast.error('Donnez un titre au planning.'); return; }
+    if (!tous && !f.departements.length) { toast.error('Choisissez au moins un département.'); return; }
+    setEnvoi(true);
+    try {
+      await onSave({ titre: f.titre, date: f.date || '', description: f.description, departements: tous ? [] : f.departements, moments: lignes(f.moments), roles: lignes(f.roles) });
+      onClose();
+    } catch (err) { toast.error(err.message); } finally { setEnvoi(false); }
+  };
+  return (
+    <Dialog open={ouvert} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{initial ? 'Modifier le planning' : 'Nouveau planning à remplir'}</DialogTitle>
+          <DialogDescription>Les STARS reçoivent un lien : elles choisissent leur département, leur nom, leur rôle et laissent un commentaire.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={valider} className="space-y-4">
+          <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Titre affiché *</span>
+            <input className={champ} value={f.titre} onChange={(e) => setF({ ...f, titre: e.target.value })} placeholder="Planning de service Nuit de la Traversée" autoFocus data-testid="collecte-titre" /></label>
+          <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
+            <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Date de l&apos;événement</span>
+              <input type="date" className={champ} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+            <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Message aux STARS (facultatif)</span>
+              <input className={champ} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Merci de remplir avant vendredi" /></label>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Rôles proposés (un par ligne, facultatif)</span>
+              <textarea className={`${champ} h-24 py-2`} value={f.roles} onChange={(e) => setF({ ...f, roles: e.target.value })} placeholder={'Régie\nCadreur\nAccueil'} /></label>
+            <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Moments (un par ligne, facultatif)</span>
+              <textarea className={`${champ} h-24 py-2`} value={f.moments} onChange={(e) => setF({ ...f, moments: e.target.value })} placeholder={'Installation 18h\nNuit 20h – 2h\nRangement'} /></label>
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-medium text-slate-600">Départements concernés</p>
+            <div className="flex gap-1 rounded-md bg-slate-100 p-1 text-sm">
+              <button type="button" onClick={() => setTous(true)} className={`flex-1 rounded px-3 py-1.5 ${tous ? 'bg-white font-semibold shadow-sm' : 'text-slate-600'}`}>Tous les départements</button>
+              <button type="button" onClick={() => setTous(false)} className={`flex-1 rounded px-3 py-1.5 ${!tous ? 'bg-white font-semibold shadow-sm' : 'text-slate-600'}`}>Choisir</button>
+            </div>
+            {!tous && (
+              <div className="mt-3 flex max-h-56 flex-wrap gap-2 overflow-y-auto">
+                {departements.map((d) => {
+                  const on = f.departements.includes(d);
+                  return <button key={d} type="button" onClick={() => basculer(d)} aria-pressed={on}
+                    className={`rounded-full border px-3 py-1.5 text-sm ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>{d}</button>;
+                })}
+              </div>
+            )}
+          </div>
+          <div className="flex justify-end gap-2 border-t pt-4">
+            <button type="button" onClick={onClose} className={bouton}>Annuler</button>
+            <button type="submit" disabled={envoi} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60" data-testid="collecte-enregistrer">
+              {envoi && <Loader2 className="h-4 w-4 animate-spin" />}{initial ? 'Enregistrer' : 'Créer le lien'}
+            </button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Planning complet d'un événement : par département (liste) ou en grille département × moment. */
+function VueGenerale({ collecte, onRetour, onModifier }) {
+  const [data, setData] = useState(null);
+  const [vue, setVue] = useState('liste');
+  const [ajout, setAjout] = useState(null);
+  const charger = useCallback(() => starsApi(`/collectes/${collecte.id}/reponses`).then(setData).catch((e) => toast.error(e.message)), [collecte.id]);
+  useEffect(() => { charger(); }, [charger]);
+
+  const reps = data?.reponses || [];
+  const c = data?.collecte || collecte;
+  const parDept = useMemo(() => {
+    const m = {};
+    (c.departements?.length ? c.departements : []).forEach((d) => { m[d] = []; });
+    reps.forEach((r) => { (m[r.departement] = m[r.departement] || []).push(r); });
+    return Object.entries(m).sort(([a], [b]) => a.localeCompare(b, 'fr'));
+  }, [reps, c.departements]);
+  const moments = c.moments || [];
+
+  const pdf = () => {
+    const doc = new jsPDF({ orientation: 'landscape' });
+    doc.setFontSize(16); doc.text(c.titre, 14, 16);
+    doc.setFontSize(10); doc.setTextColor(100);
+    doc.text([c.ville, c.date ? dateLongue(c.date) : '', `${reps.length} inscrit${reps.length > 1 ? 's' : ''}`].filter(Boolean).join(' · '), 14, 23);
+    doc.setTextColor(0);
+    if (vue === 'grille' && moments.length) {
+      autoTable(doc, {
+        startY: 29, head: [['Département', ...moments]],
+        body: parDept.map(([d, l]) => [d, ...moments.map((m) => l.filter((r) => (r.moments || []).includes(m)).map((r) => `${r.nom}${r.role ? ` (${r.role})` : ''}`).join('\n'))]),
+        styles: { fontSize: 8, cellPadding: 2, valign: 'top' }, headStyles: { fillColor: [79, 70, 229] }, columnStyles: { 0: { fontStyle: 'bold', cellWidth: 40 } },
+      });
+    } else {
+      const avecMoments = moments.length > 0;
+      const body = [];
+      parDept.forEach(([d, l]) => {
+        const vide = avecMoments ? ['—', '', '', ''] : ['—', '', ''];
+        if (!l.length) { body.push([{ content: d, styles: { fontStyle: 'bold' } }, ...vide]); return; }
+        l.forEach((r, i) => {
+          const cellules = [r.nom, r.role || '', ...(avecMoments ? [(r.moments || []).join(', ')] : []), r.commentaire || ''];
+          body.push(i === 0 ? [{ content: d, rowSpan: l.length, styles: { fontStyle: 'bold' } }, ...cellules] : cellules);
+        });
+      });
+      autoTable(doc, {
+        startY: 29, head: [['Département', 'Nom', 'Rôle', ...(avecMoments ? ['Moments'] : []), 'Commentaire']], body,
+        styles: { fontSize: 9, cellPadding: 2.2, valign: 'top' }, headStyles: { fillColor: [79, 70, 229] },
+      });
+    }
+    doc.save(`${c.titre.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`);
+  };
+
+  const supprimer = async (r) => {
+    if (!window.confirm(`Retirer ${r.nom} (${r.departement}) du planning ?`)) return;
+    try { await starsApi(`/collectes/${c.id}/reponses/${r.id}`, { method: 'DELETE' }); toast.success('Inscription retirée.'); charger(); } catch (e) { toast.error(e.message); }
+  };
+  const sauverAjout = async (e) => {
+    e.preventDefault();
+    try {
+      await starsApi(`/collectes/${c.id}/reponses`, { method: 'POST', body: { departement: ajout.departement, nom: ajout.nom, role: ajout.role, commentaire: ajout.commentaire, moments: ajout.moments || [] } });
+      toast.success('Ajouté au planning.'); setAjout(null); charger();
+    } catch (err) { toast.error(err.message); }
+  };
+  const deptsChoix = c.departements?.length ? c.departements : (data ? [...new Set([...parDept.map(([d]) => d)])] : []);
+
+  return (
+    <div>
+      <button type="button" onClick={onRetour} className="mb-4 flex items-center gap-1 text-sm font-medium text-indigo-700 hover:underline"><ArrowLeft className="h-4 w-4" />Tous les plannings</button>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3 rounded-xl bg-gradient-to-br from-indigo-700 to-violet-600 p-5 text-white">
+        <div>
+          <h2 className="text-xl font-bold sm:text-2xl">{c.titre}</h2>
+          <p className="mt-1 text-sm text-white/85">{[c.date && dateLongue(c.date), `${reps.length} inscrit${reps.length > 1 ? 's' : ''}`, `${parDept.filter(([, l]) => l.length).length} département${parDept.filter(([, l]) => l.length).length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => copier(c)} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white px-3 text-sm font-semibold text-indigo-700"><Copy className="h-4 w-4" />Copier le lien</button>
+          <button type="button" onClick={pdf} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white/15 px-3 text-sm font-semibold hover:bg-white/25" data-testid="collecte-pdf"><Download className="h-4 w-4" />PDF</button>
+          <button type="button" onClick={onModifier} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white/15 px-3 text-sm font-semibold hover:bg-white/25"><Pencil className="h-4 w-4" />Modifier</button>
+        </div>
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="flex gap-1 rounded-md bg-slate-100 p-1 text-sm">
+          <button type="button" onClick={() => setVue('liste')} className={`flex items-center gap-1.5 rounded px-3 py-1.5 ${vue === 'liste' ? 'bg-white font-semibold shadow-sm' : 'text-slate-600'}`}><Rows3 className="h-4 w-4" />Par département</button>
+          <button type="button" onClick={() => setVue('grille')} className={`flex items-center gap-1.5 rounded px-3 py-1.5 ${vue === 'grille' ? 'bg-white font-semibold shadow-sm' : 'text-slate-600'}`}><LayoutGrid className="h-4 w-4" />Tableau général</button>
+        </div>
+        <div className="flex-1" />
+        <button type="button" onClick={charger} className={bouton}><RefreshCw className="h-4 w-4" />Actualiser</button>
+        <button type="button" onClick={() => setAjout({ departement: deptsChoix[0] || '', nom: '', role: '', commentaire: '', moments: [] })} className={bouton}><Plus className="h-4 w-4" />Ajouter quelqu&apos;un</button>
+      </div>
+
+      {!data ? <div className="h-48 animate-pulse rounded-xl bg-white" /> : vue === 'liste' ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="collecte-liste">
+          {parDept.map(([d, l]) => {
+            const col = couleurDept(d);
+            return (
+              <div key={d} className="overflow-hidden rounded-xl border border-slate-200 bg-white" style={{ borderTop: `4px solid ${col.fort}` }}>
+                <div className="flex items-center justify-between px-4 py-3" style={{ background: col.doux }}>
+                  <p className="font-semibold" style={{ color: col.fort }}>{d}</p>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">{l.length}</span>
+                </div>
+                <ul className="divide-y divide-slate-100">
+                  {l.map((r) => (
+                    <li key={r.id} className="group flex items-start gap-2 px-4 py-2.5 text-sm">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-slate-900">{r.nom}{!r.star_id && <span className="ml-1.5 rounded bg-amber-50 px-1.5 text-[11px] font-medium text-amber-700">ajouté à la main</span>}</p>
+                        <p className="text-slate-600">{[r.role, (r.moments || []).join(', ')].filter(Boolean).join(' · ') || <span className="text-slate-400">Rôle non précisé</span>}</p>
+                        {r.commentaire && <p className="mt-0.5 text-xs italic text-slate-500">« {r.commentaire} »</p>}
+                      </div>
+                      <button type="button" onClick={() => supprimer(r)} className="rounded p-1 text-slate-300 hover:bg-rose-50 hover:text-rose-600" aria-label={`Retirer ${r.nom}`}><Trash2 className="h-4 w-4" /></button>
+                    </li>
+                  ))}
+                  {!l.length && <li className="px-4 py-4 text-sm text-slate-400">Personne pour l&apos;instant</li>}
+                </ul>
+              </div>
+            );
+          })}
+          {!parDept.length && <p className="rounded-xl bg-white p-10 text-center text-slate-500 md:col-span-2 xl:col-span-3">Aucune inscription pour l&apos;instant. Copiez le lien et envoyez-le aux STARS.</p>}
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" data-testid="collecte-grille">
+          <table className="w-full min-w-[640px] text-sm">
+            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="sticky left-0 bg-slate-50 px-4 py-3">Département</th>
+                {moments.length ? moments.map((m) => <th key={m} className="px-4 py-3">{m}</th>) : <><th className="px-4 py-3">Nom</th><th className="px-4 py-3">Rôle</th><th className="px-4 py-3">Commentaire</th></>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {parDept.map(([d, l]) => {
+                const col = couleurDept(d);
+                if (moments.length) {
+                  return (
+                    <tr key={d} className="align-top">
+                      <td className="sticky left-0 bg-white px-4 py-3 font-semibold" style={{ color: col.fort, borderLeft: `4px solid ${col.fort}` }}>{d}<span className="ml-1 text-xs font-normal text-slate-400">({l.length})</span></td>
+                      {moments.map((m) => {
+                        const qui = l.filter((r) => (r.moments || []).includes(m));
+                        return <td key={m} className="px-4 py-3">{qui.length ? qui.map((r) => <p key={r.id}><span className="font-medium text-slate-900">{r.nom}</span>{r.role && <span className="text-slate-500"> · {r.role}</span>}</p>) : <span className="text-rose-400">—</span>}</td>;
+                      })}
+                    </tr>
+                  );
+                }
+                return (l.length ? l : [null]).map((r, i) => (
+                  <tr key={r?.id || d} className="align-top">
+                    {i === 0 && <td rowSpan={Math.max(l.length, 1)} className="sticky left-0 bg-white px-4 py-3 font-semibold" style={{ color: col.fort, borderLeft: `4px solid ${col.fort}` }}>{d}</td>}
+                    <td className="px-4 py-2.5 font-medium text-slate-900">{r?.nom || <span className="text-rose-400">Personne</span>}</td>
+                    <td className="px-4 py-2.5 text-slate-700">{r?.role}</td>
+                    <td className="px-4 py-2.5 text-slate-500">{r?.commentaire}</td>
+                  </tr>
+                ));
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <Dialog open={!!ajout} onOpenChange={(o) => !o && setAjout(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Ajouter quelqu&apos;un au planning</DialogTitle><DialogDescription>Pour une personne qui n&apos;a pas pu remplir le lien.</DialogDescription></DialogHeader>
+          {ajout && (
+            <form onSubmit={sauverAjout} className="space-y-3">
+              <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Département</span>
+                {deptsChoix.length ? (
+                  <select className={champ} value={ajout.departement} onChange={(e) => setAjout({ ...ajout, departement: e.target.value })}>{deptsChoix.map((d) => <option key={d}>{d}</option>)}</select>
+                ) : <input className={champ} value={ajout.departement} onChange={(e) => setAjout({ ...ajout, departement: e.target.value })} />}
+              </label>
+              <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Nom</span><input className={champ} value={ajout.nom} onChange={(e) => setAjout({ ...ajout, nom: e.target.value })} required /></label>
+              <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Rôle</span><input className={champ} list="roles-ajout" value={ajout.role} onChange={(e) => setAjout({ ...ajout, role: e.target.value })} /></label>
+              <datalist id="roles-ajout">{(c.roles || []).map((r) => <option key={r} value={r} />)}</datalist>
+              {!!moments.length && (
+                <div className="flex flex-wrap gap-2">{moments.map((m) => {
+                  const on = ajout.moments.includes(m);
+                  return <button key={m} type="button" onClick={() => setAjout({ ...ajout, moments: on ? ajout.moments.filter((x) => x !== m) : [...ajout.moments, m] })} className={`rounded-full border px-3 py-1 text-sm ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200'}`}>{m}</button>;
+                })}</div>
+              )}
+              <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Commentaire</span><input className={champ} value={ajout.commentaire} onChange={(e) => setAjout({ ...ajout, commentaire: e.target.value })} /></label>
+              <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setAjout(null)} className={bouton}>Annuler</button><button type="submit" className="h-9 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white">Ajouter</button></div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export default function StarsPlanningsEvenementsPage() {
+  const navigate = useNavigate();
+  const { ville, setVille, villes, imposee, params, setParams } = useVilleStars();
+  const [data, setData] = useState(null);
+  const [form, setForm] = useState(null); // { initial }
+  const ouverteId = params.get('planning');
+
+  const charger = useCallback(() => {
+    if (!ville) return;
+    starsApi('/collectes', { params: { ville } }).then(setData).catch((e) => toast.error(e.message));
+  }, [ville]);
+  useEffect(() => { charger(); }, [charger]);
+
+  const ouvrir = (id) => { const p = new URLSearchParams(params); if (id) p.set('planning', id); else p.delete('planning'); setParams(p); };
+  const ouverte = data?.collectes.find((c) => c.id === ouverteId);
+
+  const enregistrer = async (corps) => {
+    if (form?.initial) {
+      await starsApi(`/collectes/${form.initial.id}`, { method: 'PUT', body: corps });
+      toast.success('Planning modifié.');
+    } else {
+      const c = await starsApi('/collectes', { method: 'POST', body: { ...corps, ville } });
+      navigator.clipboard?.writeText(lien(c)).catch(() => {});
+      toast.success('Lien créé et copié : envoyez-le aux STARS.');
+    }
+    charger();
+  };
+  const basculer = async (c) => {
+    try { await starsApi(`/collectes/${c.id}`, { method: 'PUT', body: { actif: !c.actif } }); toast.success(c.actif ? 'Inscriptions fermées.' : 'Inscriptions rouvertes.'); charger(); } catch (e) { toast.error(e.message); }
+  };
+  const supprimer = async (c) => {
+    if (!window.confirm(`Supprimer « ${c.titre} » et ses ${c.inscriptions} inscription(s) ? Le lien ne marchera plus.`)) return;
+    try { await starsApi(`/collectes/${c.id}`, { method: 'DELETE' }); toast.success('Planning supprimé.'); charger(); } catch (e) { toast.error(e.message); }
+  };
+
+  return (
+    <AppShell>
+      <div className="mx-auto max-w-7xl px-4 py-6">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-indigo-600">Ministère des STARS · {ville}</p>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Plannings d&apos;événement</h1>
+            <p className="text-sm text-slate-500">Créez un lien, envoyez-le : chaque STAR s&apos;inscrit avec son département, son rôle et un commentaire.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => navigate(`/ministere-stars/dashboard?ville=${encodeURIComponent(ville)}`)} className={bouton}><ArrowLeft className="h-4 w-4" />Tableau de bord STARS</button>
+            {!imposee && villes.length > 1 && (
+              <select value={ville} onChange={(e) => setVille(e.target.value)} className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm" aria-label="Ville">
+                {villes.map((v) => <option key={v}>{v}</option>)}
+              </select>
+            )}
+            {!ouverte && <button type="button" onClick={() => setForm({ initial: null })} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700" data-testid="collecte-nouveau"><Plus className="h-4 w-4" />Nouveau lien</button>}
+          </div>
+        </div>
+
+        {ouverte ? (
+          <VueGenerale key={ouverte.id} collecte={ouverte} onRetour={() => ouvrir(null)} onModifier={() => setForm({ initial: ouverte })} />
+        ) : !data ? <div className="h-40 animate-pulse rounded-xl bg-white" /> : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="collectes">
+            {data.collectes.map((c) => (
+              <div key={c.id} className="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <button type="button" onClick={() => ouvrir(c.id)} className="text-left">
+                    <p className="font-semibold text-slate-900 hover:text-indigo-700">{c.titre}</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-sm text-slate-500">{c.date ? <><CalendarDays className="h-3.5 w-3.5" />{dateLongue(c.date)}</> : 'Sans date'}</p>
+                  </button>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${c.actif ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{c.actif ? 'Ouvert' : 'Fermé'}</span>
+                </div>
+                <p className="mt-3 flex items-center gap-1.5 text-sm text-slate-700"><Users className="h-4 w-4 text-indigo-500" /><b>{c.inscriptions}</b> inscrit{c.inscriptions > 1 ? 's' : ''} · {c.departements?.length ? `${c.departements.length} département${c.departements.length > 1 ? 's' : ''}` : 'tous les départements'}</p>
+                <div className="mt-3 flex items-center gap-2 rounded-md bg-slate-50 px-2 py-1.5"><Link2 className="h-4 w-4 shrink-0 text-slate-400" /><span className="truncate text-xs text-slate-600">{lien(c)}</span></div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => copier(c)} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-700" data-testid="collecte-copier"><Copy className="h-4 w-4" />Copier le lien</button>
+                  <button type="button" onClick={() => ouvrir(c.id)} className={bouton}><LayoutGrid className="h-4 w-4" />Voir le planning</button>
+                  <a href={lien(c)} target="_blank" rel="noopener noreferrer" className={bouton} aria-label="Ouvrir le lien"><ExternalLink className="h-4 w-4" /></a>
+                  <button type="button" onClick={() => basculer(c)} className={bouton} aria-label={c.actif ? 'Fermer les inscriptions' : 'Rouvrir les inscriptions'} title={c.actif ? 'Fermer les inscriptions' : 'Rouvrir les inscriptions'}>{c.actif ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}</button>
+                  <button type="button" onClick={() => supprimer(c)} className={`${bouton} text-rose-600`} aria-label="Supprimer"><Trash2 className="h-4 w-4" /></button>
+                </div>
+              </div>
+            ))}
+            {!data.collectes.length && (
+              <div className="rounded-xl border-2 border-dashed border-slate-200 bg-white p-10 text-center md:col-span-2 xl:col-span-3">
+                <Link2 className="mx-auto h-10 w-10 text-indigo-300" />
+                <p className="mt-3 font-semibold text-slate-900">Aucun planning d&apos;événement</p>
+                <p className="mt-1 text-sm text-slate-500">Exemple : « Planning de service Nuit de la Traversée ».</p>
+                <button type="button" onClick={() => setForm({ initial: null })} className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white"><Plus className="h-4 w-4" />Créer le premier lien</button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      <FormulaireCollecte ouvert={!!form} onClose={() => setForm(null)} departements={data?.departements || []} initial={form?.initial} onSave={enregistrer} />
+    </AppShell>
+  );
+}
