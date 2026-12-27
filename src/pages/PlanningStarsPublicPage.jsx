@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { CalendarDays, Check, ChevronLeft, Loader2, MapPin, Search, UserPlus, Users } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, LayoutGrid, Loader2, MapPin, Search, UserPlus, Users, X } from 'lucide-react';
 import { enteteEglise } from '../lib/eglise';
 import { couleurDept, dateLongue } from '../lib/stars';
 
@@ -27,6 +27,7 @@ export default function PlanningStarsPublicPage() {
   const [envoi, setEnvoi] = useState(false);
   const [fini, setFini] = useState(null);
   const [message, setMessage] = useState('');
+  const [voirPlanning, setVoirPlanning] = useState(false);
 
   const charger = () => fetch(`${API}/${encodeURIComponent(jeton)}`, { headers: enteteEglise() })
     .then(async (r) => { const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.detail || 'Lien introuvable.'); return d; })
@@ -72,8 +73,16 @@ export default function PlanningStarsPublicPage() {
         <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" />{p.ville}</span>
       </div>
       {p.description && <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-white/90">{p.description}</p>}
+      {p.planning_public !== false && (
+        <button type="button" onClick={() => setVoirPlanning((v) => !v)} data-testid="planning-voir"
+          className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-indigo-50">
+          {voirPlanning ? <><X className="h-4 w-4" />Revenir à l&apos;inscription</> : <><LayoutGrid className="h-4 w-4" />Voir le planning</>}
+        </button>
+      )}
     </header>
   );
+
+  if (voirPlanning) return <Cadre>{entete}<PlanningComplet p={p} /></Cadre>;
 
   if (!p.actif) return <Cadre>{entete}<div className="rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-black/5"><p className="text-lg font-semibold">Les inscriptions sont fermées.</p><p className="mt-1 text-sm text-slate-500">Contactez votre responsable si vous devez être ajouté.</p></div></Cadre>;
 
@@ -164,7 +173,7 @@ export default function PlanningStarsPublicPage() {
 
         {!!p.moments?.length && (
           <div>
-            <h2 className="text-lg font-bold text-slate-900">3. Quand servez-vous ?</h2>
+            <h2 className="text-lg font-bold text-slate-900">3. {p.type === 'dimanche' ? 'À quel culte servez-vous ?' : 'Quand servez-vous ?'}</h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {p.moments.map((m) => {
                 const on = moments.includes(m);
@@ -210,6 +219,55 @@ export default function PlanningStarsPublicPage() {
         )}
       </form>
     </Cadre>
+  );
+}
+
+/** Planning complet, en lecture : qui sert, dans quel département, à quel moment. */
+function PlanningComplet({ p }) {
+  const depts = p.departements.filter((d) => d.inscrits.length);
+  const total = depts.reduce((n, d) => n + d.inscrits.length, 0);
+  const moments = p.moments || [];
+  if (!total) {
+    return <div className="rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-black/5"><p className="font-semibold text-slate-900">Personne n&apos;est encore inscrit.</p><p className="mt-1 text-sm text-slate-500">Soyez le premier !</p></div>;
+  }
+  return (
+    <section className="space-y-4" data-testid="planning-complet">
+      <p className="px-1 text-sm font-medium text-slate-600">{total} inscrit{total > 1 ? 's' : ''} · {depts.length} département{depts.length > 1 ? 's' : ''}</p>
+      {moments.length > 0 && (
+        <div className="overflow-x-auto rounded-3xl bg-white shadow-sm ring-1 ring-black/5">
+          <table className="w-full min-w-[480px] text-sm">
+            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+              <tr><th className="px-4 py-3">Département</th>{moments.map((m) => <th key={m} className="px-4 py-3">{m}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {depts.map((d) => {
+                const c = couleurDept(d.nom);
+                return (
+                  <tr key={d.nom} className="align-top">
+                    <td className="px-4 py-3 font-semibold" style={{ color: c.fort, borderLeft: `4px solid ${c.fort}` }}>{d.nom}</td>
+                    {moments.map((m) => {
+                      const qui = d.inscrits.filter((x) => (x.moments || []).includes(m));
+                      return <td key={m} className="px-4 py-3">{qui.length ? qui.map((x, k) => <p key={`${x.nom}-${k}`}><span className="font-medium text-slate-900">{x.nom}</span>{x.role && <span className="text-slate-500"> · {x.role}</span>}</p>) : <span className="text-slate-300">—</span>}</td>;
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {moments.length === 0 && depts.map((d) => {
+        const c = couleurDept(d.nom);
+        return (
+          <div key={d.nom} className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5">
+            <p className="flex items-center justify-between px-5 py-3 font-bold" style={{ background: c.doux, color: c.fort }}>{d.nom}<span className="rounded-full bg-white px-2 text-xs text-slate-700">{d.inscrits.length}</span></p>
+            <ul className="divide-y divide-slate-100">
+              {d.inscrits.map((x, k) => <li key={`${x.nom}-${k}`} className="px-5 py-2.5 text-sm"><span className="font-medium text-slate-900">{x.nom}</span>{x.role && <span className="text-slate-500"> · {x.role}</span>}</li>)}
+            </ul>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 

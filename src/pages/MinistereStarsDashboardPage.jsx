@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { lienPublic } from '../lib/eglise';
+import { starsApi } from '../lib/stars';
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom';
 import LayoutMinistereStars from '../components/LayoutMinistereStars';
 import { getUser } from '../utils/api';
@@ -8,7 +9,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { Users, TrendingUp, Star, Calendar, Eye, UserCheck, ArrowLeft, Search, Plus, Table, Download, ClipboardList, CalendarDays, Link2 } from 'lucide-react';
+import { Users, TrendingUp, Star, Calendar, Eye, UserCheck, ArrowLeft, Search, Plus, Table, Download, ClipboardList, CalendarDays, Link2, Trash2, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSelectedCity } from '../contexts/SelectedCityContext';
 import jsPDF from 'jspdf';
@@ -93,8 +94,14 @@ const MinistereStarsDashboardPage = () => {
     'EJP-Communion Fraternelle'
   ];
   
+  // Départements retirés de la liste de la ville (les fiches des STARS ne sont pas modifiées)
+  const [masques, setMasques] = useState([]);
+  const [voirMasques, setVoirMasques] = useState(false);
+  const peutGererDepts = !!localStorage.getItem('token') && user?.role !== 'star';
+
   // Combiner les départements de base avec les départements personnalisés
-  const departements = [...baseDepartements, ...customDepartements];
+  const tousDepartements = [...new Set([...baseDepartements, ...customDepartements])];
+  const departements = tousDepartements.filter((d) => !masques.includes(d));
 
   const typesCulte = ['Culte 1', 'Culte 2', 'EJP', 'Tous les cultes', 'Événements spéciaux'];
   const years = [2025, 2026, 2027, 2028, 2029, 2030];
@@ -117,6 +124,32 @@ const MinistereStarsDashboardPage = () => {
       return selectedCity && selectedCity !== 'all' ? selectedCity : null;
     }
     return null;
+  };
+
+  const villeDepts = getEffectiveCity();
+  useEffect(() => {
+    if (!peutGererDepts || !villeDepts) return;
+    starsApi('/departements-masques', { params: { ville: villeDepts } }).then(setMasques).catch(() => {});
+  }, [peutGererDepts, villeDepts]);
+
+  const retirerDepartement = async (dept) => {
+    const n = stats?.par_departement?.[dept] || 0;
+    const msg = n
+      ? `Supprimer « ${dept} » de la liste de ${villeDepts} ?\n\n${n} STAR(S) y sont rattachées : leurs fiches ne sont pas modifiées et vous pourrez rétablir le département à tout moment.`
+      : `Supprimer « ${dept} » de la liste de ${villeDepts} ? Vous pourrez le rétablir à tout moment.`;
+    if (!window.confirm(msg)) return;
+    try {
+      await starsApi('/departements-masques', { method: 'POST', body: { ville: villeDepts, nom: dept } });
+      setMasques((l) => [...l, dept]);
+      toast.success(`« ${dept} » retiré de la liste.`);
+    } catch (e) { toast.error(e.message); }
+  };
+  const retablirDepartement = async (dept) => {
+    try {
+      await starsApi('/departements-masques', { method: 'DELETE', params: { ville: villeDepts, nom: dept } });
+      setMasques((l) => l.filter((x) => x !== dept));
+      toast.success(`« ${dept} » rétabli.`);
+    } catch (e) { toast.error(e.message); }
   };
 
   useEffect(() => {
@@ -707,22 +740,45 @@ const MinistereStarsDashboardPage = () => {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {departements.map((dept, idx) => (
-                <Button
-                  key={idx}
-                  onClick={() => navigate(`/ministere-stars/departement/${encodeURIComponent(dept)}`, {
-                    state: { publicMode: isPublicMode, ville: getEffectiveCity() }
-                  })}
-                  variant="outline"
-                  className="h-auto py-4 justify-between"
-                >
-                  <span className="font-medium">{dept}</span>
-                  <span className="text-sm bg-orange-100 text-orange-700 px-2 py-1 rounded">
-                    {stats?.par_departement?.[dept] || 0}
-                  </span>
-                </Button>
+              {departements.map((dept) => (
+                <div key={dept} className="group relative">
+                  <Button
+                    onClick={() => navigate(`/ministere-stars/departement/${encodeURIComponent(dept)}`, {
+                      state: { publicMode: isPublicMode, ville: getEffectiveCity() }
+                    })}
+                    variant="outline"
+                    className={`h-auto w-full py-4 justify-between ${peutGererDepts && villeDepts ? 'pr-14' : ''}`}
+                  >
+                    <span className="font-medium text-left">{dept}</span>
+                    <span className="text-sm bg-orange-100 text-orange-700 px-2 py-1 rounded">
+                      {stats?.par_departement?.[dept] || 0}
+                    </span>
+                  </Button>
+                  {peutGererDepts && villeDepts && (
+                    <button type="button" onClick={() => retirerDepartement(dept)} aria-label={`Supprimer le département ${dept}`} title="Supprimer de la liste"
+                      className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-300 hover:bg-rose-50 hover:text-rose-600" data-testid={`retirer-dept-${dept}`}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
+            {peutGererDepts && !!masques.length && (
+              <div className="mt-4 border-t pt-3">
+                <button type="button" onClick={() => setVoirMasques((v) => !v)} className="text-sm font-medium text-slate-500 hover:text-slate-800">
+                  {voirMasques ? 'Masquer' : 'Voir'} les départements supprimés ({masques.length})
+                </button>
+                {voirMasques && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {masques.map((d) => (
+                      <button key={d} type="button" onClick={() => retablirDepartement(d)} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50">
+                        <RotateCcw className="h-3.5 w-3.5" />Rétablir {d}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 

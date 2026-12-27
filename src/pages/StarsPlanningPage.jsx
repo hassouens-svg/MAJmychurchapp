@@ -282,7 +282,9 @@ export default function StarsPlanningPage() {
                             <th scope="row" className="sticky left-0 z-10 border-b border-r border-slate-200 bg-white px-3 py-2 text-left font-medium text-slate-700 group-hover:bg-slate-50">{l.poste || '—'}</th>
                             {dates.map((d) => {
                               const svc = servicesDept.find((x) => x.date === d);
-                              const c = svc?.creneaux.find((x) => x.culte === l.culte && x.poste === l.poste);
+                              // Plusieurs créneaux identiques (saisi à la main + rempli par un lien) : on réunit les STARS
+                              const memes = (svc?.creneaux || []).filter((x) => x.culte === l.culte && x.poste === l.poste);
+                              const c = memes.length ? { ...memes[0], star_ids: [...new Set(memes.flatMap((x) => x.star_ids))], source: memes.find((x) => x.source)?.source } : null;
                               const vide = !c || !c.star_ids.length;
                               return (
                                 <td key={d} className="border-b border-r border-slate-200 p-1.5 align-top last:border-r-0">

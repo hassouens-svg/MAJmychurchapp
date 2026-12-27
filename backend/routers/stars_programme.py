@@ -59,6 +59,12 @@ def _maintenant() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+async def departements_masques(ville: str) -> set:
+    """Départements retirés des listes de cette ville (rien n'est effacé dans les fiches des STARS)."""
+    docs = await db.stars_departements_masques.find({"ville": ville}, {"_id": 0, "nom": 1}).to_list(None)
+    return {d.get("nom") for d in docs}
+
+
 # --------------------------------------------------------------------------- contexte
 
 @router.get("/contexte")
@@ -76,8 +82,9 @@ async def contexte(ville: Optional[str] = None, user: dict = Depends(get_current
         for d in s.get("departements") or []:
             effectifs[d] = effectifs.get(d, 0) + 1
     noms = set(DEPARTEMENTS_BASE) | set(effectifs) | {c.get("nom") for c in custom} | agenda_depts | service_depts
+    masques = await departements_masques(v)
     departements = sorted(
-        ({"nom": n, "effectif": effectifs.get(n, 0)} for n in noms if n and not n.startswith("EJP")),
+        ({"nom": n, "effectif": effectifs.get(n, 0)} for n in noms if n and not n.startswith("EJP") and n not in masques),
         key=lambda d: (-d["effectif"], d["nom"].lower()),
     )
     return {
@@ -108,6 +115,36 @@ async def enregistrer_parametres(data: Parametres, user: dict = Depends(get_curr
     return doc
 
 
+# --------------------------------------------------------------------------- départements retirés
+
+class DepartementMasque(BaseModel):
+    ville: Optional[str] = None
+    nom: str
+
+
+@router.get("/departements-masques")
+async def lister_masques(ville: Optional[str] = None, user: dict = Depends(get_current_user)):
+    return sorted(await departements_masques(_ville(user, ville)), key=str.lower)
+
+
+@router.post("/departements-masques")
+async def masquer(data: DepartementMasque, user: dict = Depends(get_current_user)):
+    v = _ville(user, data.ville)
+    nom = (data.nom or "").strip()[:80]
+    if not nom:
+        raise HTTPException(status_code=400, detail="Département manquant.")
+    await db.stars_departements_masques.update_one(
+        {"id": f"{v}|{nom}"}, {"$set": {"id": f"{v}|{nom}", "ville": v, "nom": nom, "le": _maintenant(), "par": _auteur(user)}}, upsert=True)
+    return {"ok": True}
+
+
+@router.delete("/departements-masques")
+async def retablir(nom: str, ville: Optional[str] = None, user: dict = Depends(get_current_user)):
+    v = _ville(user, ville)
+    await db.stars_departements_masques.delete_one({"id": f"{v}|{nom.strip()}"})
+    return {"ok": True}
+
+
 # --------------------------------------------------------------------------- planning de service
 
 class Creneau(BaseModel):
@@ -115,6 +152,7 @@ class Creneau(BaseModel):
     poste: str = ""
     star_ids: List[str] = Field(default_factory=list)
     note: str = ""
+    source: str = ""  # créneau rempli par un lien de planning (identifiant du planning)
 
 
 class Service(BaseModel):

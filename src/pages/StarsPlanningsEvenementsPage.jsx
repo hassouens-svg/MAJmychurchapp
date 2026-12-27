@@ -9,13 +9,17 @@ import autoTable from 'jspdf-autotable';
 import AppShell from '../components/AppShell';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { lienPublic } from '../lib/eglise';
-import { couleurDept, dateLongue, starsApi, useVilleStars } from '../lib/stars';
+import { couleurDept, dateCourte, dateLongue, iso, starsApi, useVilleStars } from '../lib/stars';
 
 /** Plannings d'événement à remplir par lien (ex. « Planning de service Nuit de la Traversée »). */
 
 const bouton = 'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50';
 const champ = 'h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15';
 const lien = (c) => lienPublic(`/planning-stars/${c.jeton}`);
+const prochainsDimanches = (n = 6) => {
+  const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
+  return Array.from({ length: n }, (_, k) => { const x = new Date(d); x.setDate(d.getDate() + k * 7); return iso(x); });
+};
 const lignes = (t) => (t || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
 function copier(c) {
@@ -30,18 +34,29 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
     if (!ouvert) return;
     const i = initial || {};
     setF({ titre: i.titre || '', date: i.date || '', description: i.description || '', departements: i.departements || [],
-      moments: (i.moments || []).join('\n'), roles: (i.roles || []).join('\n') });
+      moments: (i.moments || []).join('\n'), roles: (i.roles || []).join('\n'), type: i.type || 'evenement',
+      planning_service: i.planning_service !== false, planning_public: i.planning_public !== false });
     setTous(!(i.departements || []).length);
   }, [ouvert, initial]);
   if (!f) return null;
+  const choisirType = (type) => setF((x) => ({
+    ...x, type,
+    moments: type === 'dimanche' && !x.moments.trim() ? 'Culte 1\nCulte 2' : (type === 'evenement' && x.moments === 'Culte 1\nCulte 2' ? '' : x.moments),
+  }));
+  const majDate = (date) => setF((x) => ({
+    ...x, date,
+    titre: x.type === 'dimanche' && (!x.titre || x.titre.startsWith('Planning de service du ')) && date ? `Planning de service du ${dateLongue(date)}` : x.titre,
+  }));
   const basculer = (d) => setF((x) => ({ ...x, departements: x.departements.includes(d) ? x.departements.filter((y) => y !== d) : [...x.departements, d] }));
   const valider = async (e) => {
     e.preventDefault();
     if (!f.titre.trim()) { toast.error('Donnez un titre au planning.'); return; }
     if (!tous && !f.departements.length) { toast.error('Choisissez au moins un département.'); return; }
+    if (f.planning_service && !f.date) { toast.error('Choisissez la date dans le calendrier.'); return; }
     setEnvoi(true);
     try {
-      await onSave({ titre: f.titre, date: f.date || '', description: f.description, departements: tous ? [] : f.departements, moments: lignes(f.moments), roles: lignes(f.roles) });
+      await onSave({ titre: f.titre, date: f.date || '', description: f.description, departements: tous ? [] : f.departements, moments: lignes(f.moments), roles: lignes(f.roles),
+        type: f.type, planning_service: f.planning_service, planning_public: f.planning_public });
       onClose();
     } catch (err) { toast.error(err.message); } finally { setEnvoi(false); }
   };
@@ -53,18 +68,35 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
           <DialogDescription>Les STARS reçoivent un lien : elles choisissent leur département, leur nom, leur rôle et laissent un commentaire.</DialogDescription>
         </DialogHeader>
         <form onSubmit={valider} className="space-y-4">
-          <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Titre affiché *</span>
-            <input className={champ} value={f.titre} onChange={(e) => setF({ ...f, titre: e.target.value })} placeholder="Planning de service Nuit de la Traversée" autoFocus data-testid="collecte-titre" /></label>
-          <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
-            <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Date de l&apos;événement</span>
-              <input type="date" className={champ} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
-            <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Message aux STARS (facultatif)</span>
-              <input className={champ} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Merci de remplir avant vendredi" /></label>
+          <div>
+            <p className="mb-2 text-xs font-medium text-slate-600">Pour quoi ?</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {[['dimanche', 'Un dimanche (cultes)', 'Les STARS choisissent Culte 1 ou Culte 2'], ['evenement', 'Un événement spécial', 'Nuit de prière, conférence, concert…']].map(([v, t, d]) => (
+                <button key={v} type="button" onClick={() => choisirType(v)} aria-pressed={f.type === v} data-testid={`collecte-type-${v}`}
+                  className={`rounded-lg border p-3 text-left ${f.type === v ? 'border-indigo-600 bg-indigo-50 ring-2 ring-indigo-600/20' : 'border-slate-200 hover:bg-slate-50'}`}>
+                  <span className="block text-sm font-semibold text-slate-900">{t}</span><span className="block text-xs text-slate-500">{d}</span>
+                </button>
+              ))}
+            </div>
           </div>
+          <div>
+            <p className="mb-2 text-xs font-medium text-slate-600">Date *</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input type="date" className={`${champ} w-44`} value={f.date} onChange={(e) => majDate(e.target.value)} data-testid="collecte-date" />
+              {f.type === 'dimanche' && prochainsDimanches().map((d) => (
+                <button key={d} type="button" onClick={() => majDate(d)} aria-pressed={f.date === d}
+                  className={`h-9 rounded-full border px-3 text-sm ${f.date === d ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>{dateCourte(d)}</button>
+              ))}
+            </div>
+          </div>
+          <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Titre affiché *</span>
+            <input className={champ} value={f.titre} onChange={(e) => setF({ ...f, titre: e.target.value })} placeholder={f.type === 'dimanche' ? 'Planning de service du dimanche' : 'Planning de service Nuit de la Traversée'} data-testid="collecte-titre" /></label>
+          <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Message aux STARS (facultatif)</span>
+            <input className={champ} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Merci de remplir avant vendredi" /></label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Rôles proposés (un par ligne, facultatif)</span>
               <textarea className={`${champ} h-24 py-2`} value={f.roles} onChange={(e) => setF({ ...f, roles: e.target.value })} placeholder={'Régie\nCadreur\nAccueil'} /></label>
-            <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Moments (un par ligne, facultatif)</span>
+            <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">{f.type === 'dimanche' ? 'Cultes (un par ligne)' : 'Moments (un par ligne, facultatif)'}</span>
               <textarea className={`${champ} h-24 py-2`} value={f.moments} onChange={(e) => setF({ ...f, moments: e.target.value })} placeholder={'Installation 18h\nNuit 20h – 2h\nRangement'} /></label>
           </div>
           <div>
@@ -83,6 +115,12 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
               </div>
             )}
           </div>
+          <div className="space-y-2 rounded-lg bg-slate-50 p-3">
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={f.planning_service} onChange={(e) => setF({ ...f, planning_service: e.target.checked })} />
+              <span><b>Ajouter au planning de service</b> à cette date : chaque inscription apparaît dans le planning de son département. Ce qui y est déjà saisi n&apos;est pas touché.</span></label>
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={f.planning_public} onChange={(e) => setF({ ...f, planning_public: e.target.checked })} />
+              <span><b>Bouton « Voir le planning »</b> sur le lien : les STARS voient qui sert, où et quand.</span></label>
+          </div>
           <div className="flex justify-end gap-2 border-t pt-4">
             <button type="button" onClick={onClose} className={bouton}>Annuler</button>
             <button type="submit" disabled={envoi} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60" data-testid="collecte-enregistrer">
@@ -97,6 +135,7 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
 
 /** Planning complet d'un événement : par département (liste) ou en grille département × moment. */
 function VueGenerale({ collecte, onRetour, onModifier }) {
+  const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [vue, setVue] = useState('liste');
   const [ajout, setAjout] = useState(null);
@@ -171,6 +210,15 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
           <button type="button" onClick={onModifier} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white/15 px-3 text-sm font-semibold hover:bg-white/25"><Pencil className="h-4 w-4" />Modifier</button>
         </div>
       </div>
+      {c.planning_service !== false && c.date ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800">
+          <span><CalendarDays className="mr-1.5 inline h-4 w-4" />Chaque inscription est ajoutée au <b>planning de service</b> du {dateLongue(c.date)}.</span>
+          <button type="button" onClick={() => { const [y, m] = c.date.split('-'); navigate(`/ministere-stars/planning?ville=${encodeURIComponent(c.ville)}&annee=${Number(y)}&mois=${Number(m)}&vue=calendrier`); }}
+            className="font-semibold underline" data-testid="voir-planning-service">Voir dans le planning de service</button>
+        </div>
+      ) : (
+        <p className="mb-4 rounded-lg bg-slate-100 px-4 py-2.5 text-sm text-slate-600">Ce planning n&apos;est pas relié au planning de service. Modifiez-le pour l&apos;ajouter.</p>
+      )}
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex gap-1 rounded-md bg-slate-100 p-1 text-sm">
@@ -332,7 +380,7 @@ export default function StarsPlanningsEvenementsPage() {
         </div>
 
         {ouverte ? (
-          <VueGenerale key={ouverte.id} collecte={ouverte} onRetour={() => ouvrir(null)} onModifier={() => setForm({ initial: ouverte })} />
+          <VueGenerale key={`${ouverte.id}-${ouverte.maj_le || ''}`} collecte={ouverte} onRetour={() => ouvrir(null)} onModifier={() => setForm({ initial: ouverte })} />
         ) : !data ? <div className="h-40 animate-pulse rounded-xl bg-white" /> : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="collectes">
             {data.collectes.map((c) => (
@@ -344,7 +392,8 @@ export default function StarsPlanningsEvenementsPage() {
                   </button>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${c.actif ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{c.actif ? 'Ouvert' : 'Fermé'}</span>
                 </div>
-                <p className="mt-3 flex items-center gap-1.5 text-sm text-slate-700"><Users className="h-4 w-4 text-indigo-500" /><b>{c.inscriptions}</b> inscrit{c.inscriptions > 1 ? 's' : ''} · {c.departements?.length ? `${c.departements.length} département${c.departements.length > 1 ? 's' : ''}` : 'tous les départements'}</p>
+                <p className="mt-2 text-xs font-medium text-slate-500">{c.type === 'dimanche' ? 'Dimanche (cultes)' : 'Événement spécial'}{c.planning_service !== false && c.date ? ' · relié au planning de service' : ''}</p>
+                <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-700"><Users className="h-4 w-4 text-indigo-500" /><b>{c.inscriptions}</b> inscrit{c.inscriptions > 1 ? 's' : ''} · {c.departements?.length ? `${c.departements.length} département${c.departements.length > 1 ? 's' : ''}` : 'tous les départements'}</p>
                 <div className="mt-3 flex items-center gap-2 rounded-md bg-slate-50 px-2 py-1.5"><Link2 className="h-4 w-4 shrink-0 text-slate-400" /><span className="truncate text-xs text-slate-600">{lien(c)}</span></div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button type="button" onClick={() => copier(c)} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-700" data-testid="collecte-copier"><Copy className="h-4 w-4" />Copier le lien</button>

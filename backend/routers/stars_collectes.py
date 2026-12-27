@@ -15,7 +15,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from routers.stars_programme import DEPARTEMENTS_BASE, _auteur, _date, _ville
+from routers.stars_programme import CULTES_DEFAUT, DEPARTEMENTS_BASE, _auteur, _date, _ville, departements_masques
 from utils.auth import get_current_user
 from utils.database import db
 
@@ -43,7 +43,8 @@ async def _departements_ville(ville: str) -> List[str]:
     noms = set(DEPARTEMENTS_BASE) | {c.get("nom") for c in custom}
     for s in stars:
         noms |= set(s.get("departements") or [])
-    return sorted((n for n in noms if n and not n.startswith("EJP")), key=str.lower)
+    masques = await departements_masques(ville)
+    return sorted((n for n in noms if n and not n.startswith("EJP") and n not in masques), key=str.lower)
 
 
 async def _collecte(cid: str, user: dict) -> dict:
@@ -61,6 +62,9 @@ async def _collecte(cid: str, user: dict) -> dict:
 
 class NouvelleCollecte(BaseModel):
     ville: Optional[str] = None
+    type: str = "evenement"   # « dimanche » (culte) ou « evenement » (événement spécial)
+    planning_service: bool = True   # les inscriptions vont dans le planning de service à cette date
+    planning_public: bool = True    # bouton « Voir le planning » sur le lien
     titre: str
     description: str = ""
     date: Optional[str] = None
@@ -70,6 +74,9 @@ class NouvelleCollecte(BaseModel):
 
 
 class MajCollecte(BaseModel):
+    type: Optional[str] = None
+    planning_service: Optional[bool] = None
+    planning_public: Optional[bool] = None
     titre: Optional[str] = None
     description: Optional[str] = None
     date: Optional[str] = None
@@ -100,10 +107,15 @@ async def creer(data: NouvelleCollecte, user: dict = Depends(get_current_user)):
     titre = _propre(data.titre, 120)
     if not titre:
         raise HTTPException(status_code=400, detail="Donnez un titre au planning.")
+    type_ = "dimanche" if data.type == "dimanche" else "evenement"
+    if data.planning_service and not data.date:
+        raise HTTPException(status_code=400, detail="Choisissez la date pour l'ajouter au planning de service.")
+    moments = _liste(data.moments) or (list(CULTES_DEFAUT) if type_ == "dimanche" else [])
     doc = {
-        "id": uuid.uuid4().hex, "jeton": secrets.token_urlsafe(9), "ville": v, "titre": titre,
+        "id": uuid.uuid4().hex, "jeton": secrets.token_urlsafe(9), "ville": v, "titre": titre, "type": type_,
+        "planning_service": bool(data.planning_service), "planning_public": bool(data.planning_public),
         "description": _propre(data.description, 600), "date": _date(data.date) if data.date else "",
-        "departements": _liste(data.departements, 80), "moments": _liste(data.moments), "roles": _liste(data.roles, 60),
+        "departements": _liste(data.departements, 80), "moments": moments, "roles": _liste(data.roles, 60),
         "actif": True, "cree_le": _maintenant(), "cree_par": _auteur(user),
     }
     await db.stars_collectes.insert_one(dict(doc))
@@ -128,15 +140,25 @@ async def modifier(cid: str, data: MajCollecte, user: dict = Depends(get_current
             maj[k] = _liste(getattr(data, k), n)
     if data.actif is not None:
         maj["actif"] = bool(data.actif)
+    if data.type is not None:
+        maj["type"] = "dimanche" if data.type == "dimanche" else "evenement"
+    for k in ("planning_service", "planning_public"):
+        if getattr(data, k) is not None:
+            maj[k] = bool(getattr(data, k))
+    nouveau = {**c, **maj}
+    if nouveau.get("planning_service") and not nouveau.get("date"):
+        raise HTTPException(status_code=400, detail="Choisissez la date pour l'ajouter au planning de service.")
     if maj:
         maj["maj_le"] = _maintenant()
         await db.stars_collectes.update_one({"id": c["id"]}, {"$set": maj})
+        await synchroniser(c, nouveau)
     return {**c, **maj}
 
 
 @router.delete("/stars/programme/collectes/{cid}")
 async def supprimer(cid: str, user: dict = Depends(get_current_user)):
     c = await _collecte(cid, user)
+    await synchroniser(c, None)  # retire ses créneaux du planning de service
     await db.stars_collecte_reponses.delete_many({"collecte_id": c["id"]})
     await db.stars_collectes.delete_one({"id": c["id"]})
     return {"ok": True}
@@ -197,20 +219,77 @@ async def _enregistrer(c: dict, r: Reponse, auteur: str, rid: Optional[str] = No
 @router.post("/stars/programme/collectes/{cid}/reponses")
 async def ajouter_reponse(cid: str, r: Reponse, user: dict = Depends(get_current_user)):
     c = await _collecte(cid, user)
-    return await _enregistrer(c, r, _auteur(user))
+    doc = await _enregistrer(c, r, _auteur(user))
+    await synchroniser(c, c)
+    return doc
 
 
 @router.put("/stars/programme/collectes/{cid}/reponses/{rid}")
 async def modifier_reponse(cid: str, rid: str, r: Reponse, user: dict = Depends(get_current_user)):
     c = await _collecte(cid, user)
-    return await _enregistrer(c, r, _auteur(user), rid)
+    doc = await _enregistrer(c, r, _auteur(user), rid)
+    await synchroniser(c, c)
+    return doc
 
 
 @router.delete("/stars/programme/collectes/{cid}/reponses/{rid}")
 async def supprimer_reponse(cid: str, rid: str, user: dict = Depends(get_current_user)):
     c = await _collecte(cid, user)
     await db.stars_collecte_reponses.delete_one({"id": rid, "collecte_id": c["id"]})
+    await synchroniser(c, c)
     return {"ok": True}
+
+
+# --------------------------------------------------------------------------- lien avec le planning de service
+
+async def synchroniser(avant: dict, apres: Optional[dict]) -> None:
+    """
+    Reporte les inscriptions d'un planning dans le planning de service (collection « stars_services »)
+    à sa date. Seuls les créneaux marqués de ce planning (« source ») sont remplacés : les créneaux saisis
+    à la main dans le planning de service ne sont jamais touchés.
+    avant : le planning tel qu'il était (pour retirer ses créneaux de l'ancienne date) ; apres : None pour tout retirer.
+    """
+    cid = avant["id"]
+    # 1. Retirer les créneaux de ce planning partout où ils étaient (ancienne date et nouvelle)
+    dates = {d for d in (avant.get("date"), (apres or {}).get("date")) if d}
+    for d in dates:
+        for svc in await db.stars_services.find({"ville": avant["ville"], "date": d}, {"_id": 0}).to_list(None):
+            garde = [cr for cr in svc.get("creneaux") or [] if cr.get("source") != cid]
+            if len(garde) == len(svc.get("creneaux") or []):
+                continue
+            if garde:
+                await db.stars_services.update_one({"id": svc["id"]}, {"$set": {"creneaux": garde, "updated_at": _maintenant()}})
+            else:
+                await db.stars_services.delete_one({"id": svc["id"]})
+    if not apres or not apres.get("planning_service") or not apres.get("date"):
+        return
+    # 2. Reconstruire ses créneaux à la date du planning, département par département
+    reps = await db.stars_collecte_reponses.find({"collecte_id": cid}, {"_id": 0}).to_list(None)
+    par_dept: dict = {}
+    for r in reps:
+        par_dept.setdefault(r["departement"], []).append(r)
+    culte_defaut = "Culte 1" if apres.get("type") == "dimanche" else apres["titre"][:60]
+    for dept, liste in par_dept.items():
+        creneaux: dict = {}
+        for r in liste:
+            for m in (r.get("moments") or [culte_defaut]):
+                cle = (m[:60], (r.get("role") or "Service")[:80])
+                cr = creneaux.setdefault(cle, {"culte": cle[0], "poste": cle[1], "star_ids": [], "note": [], "source": cid})
+                if r.get("star_id"):
+                    if r["star_id"] not in cr["star_ids"]:
+                        cr["star_ids"].append(r["star_id"])
+                else:
+                    cr["note"].append(r["nom"])
+        nouveaux = []
+        for cr in creneaux.values():
+            notes = [f"Aussi : {', '.join(cr['note'])}"] if cr["note"] else []
+            nouveaux.append({**cr, "note": " · ".join(notes + [f"Via le lien « {apres['titre'][:60]} »"])[:300]})
+        sid = f"{apres['ville']}|{dept}|{apres['date']}"
+        svc = await db.stars_services.find_one({"id": sid}, {"_id": 0})
+        existants = [cr for cr in (svc or {}).get("creneaux") or [] if cr.get("source") != cid]
+        doc = {"id": sid, "ville": apres["ville"], "departement": dept, "date": apres["date"],
+               "creneaux": existants + nouveaux, "updated_at": _maintenant(), "updated_by": "lien de planning"}
+        await db.stars_services.update_one({"id": sid}, {"$set": doc}, upsert=True)
 
 
 # --------------------------------------------------------------------------- lien public (sans connexion)
@@ -237,11 +316,12 @@ async def lire_public(jeton: str):
         membres[d].sort(key=lambda x: x["nom"].lower())
     reps = await db.stars_collecte_reponses.find({"collecte_id": c["id"]}, {"_id": 0, "departement": 1, "nom": 1, "role": 1, "moments": 1}).to_list(None)
     inscrits = {}
-    for r in reps:
+    for r in (reps if c.get("planning_public", True) else []):
         inscrits.setdefault(r["departement"], []).append({"nom": r["nom"], "role": r.get("role", ""), "moments": r.get("moments", [])})
     return {
         "titre": c["titre"], "description": c.get("description", ""), "date": c.get("date", ""), "ville": c["ville"],
         "actif": c.get("actif", True), "moments": c.get("moments", []), "roles": c.get("roles", []),
+        "type": c.get("type", "evenement"), "planning_public": c.get("planning_public", True),
         "departements": [{"nom": d, "membres": membres.get(d, []), "inscrits": inscrits.get(d, [])} for d in depts],
     }
 
@@ -254,4 +334,5 @@ async def repondre_public(jeton: str, r: Reponse):
     if await db.stars_collecte_reponses.count_documents({"collecte_id": c["id"]}) >= 2000:
         raise HTTPException(status_code=429, detail="Ce planning est complet.")
     doc = await _enregistrer(c, r, "lien public")
+    await synchroniser(c, c)
     return {"ok": True, "mise_a_jour": doc["mise_a_jour"], "nom": doc["nom"], "departement": doc["departement"]}
