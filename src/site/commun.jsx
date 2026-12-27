@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import L from 'leaflet';
-import { X } from 'lucide-react';
+import { Play, X } from 'lucide-react';
 
 /** Éléments partagés du site public : données, effets, boutons, titres. */
 
@@ -145,6 +145,69 @@ export function Affiche({ src, alt, onClose }) {
   );
 }
 
+// --- Vidéos YouTube -------------------------------------------------------------------------------
+
+/** Identifiant d'une vidéo à partir d'un lien YouTube (youtu.be, watch?v=, shorts, embed, live). */
+export function youtubeId(lien = '') {
+  const t = String(lien).trim();
+  if (/^[\w-]{11}$/.test(t)) return t;
+  const m = t.match(/(?:youtu\.be\/|[?&]v=|\/(?:embed|shorts|live|v)\/)([\w-]{11})/);
+  return m ? m[1] : '';
+}
+
+/** Miniature : image choisie en admin, sinon celle de YouTube. */
+export const miniatureYoutube = (id, image) => image || (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : '');
+
+/** Fenêtre plein écran qui lit la vidéo. */
+export function LecteurVideo({ id, titre, onClose }) {
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = ''; };
+  }, [onClose]);
+  return (
+    <div className="sp-fondu fixed inset-0 z-[3000] flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label={titre || 'Vidéo'} onClick={onClose}>
+      <button type="button" onClick={onClose} aria-label="Fermer" className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"><X className="h-6 w-6" /></button>
+      <div className="sp-zoom w-full max-w-5xl" onClick={(e) => e.stopPropagation()}>
+        <div className="aspect-video overflow-hidden rounded-2xl bg-black shadow-2xl">
+          <iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`} title={titre || 'Vidéo YouTube'}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+        </div>
+        {titre && <p className="mt-4 text-center text-lg font-semibold text-white">{titre}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Miniature cliquable avec bouton lecture ; la vidéo se lance sur place. */
+export function VideoYoutube({ lien, image, titre, className = '', grand }) {
+  const id = youtubeId(lien);
+  const [lecture, setLecture] = useState(false);
+  const [src, setSrc] = useState(miniatureYoutube(id, image));
+  useEffect(() => setSrc(miniatureYoutube(id, image)), [id, image]);
+  if (!id) return null;
+  if (lecture) {
+    return (
+      <div className={`aspect-video overflow-hidden bg-black ${className}`}>
+        <iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`} title={titre || 'Vidéo YouTube'}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+      </div>
+    );
+  }
+  return (
+    <button type="button" onClick={() => setLecture(true)} aria-label={`Lire la vidéo${titre ? ` : ${titre}` : ''}`}
+      className={`group relative block aspect-video w-full overflow-hidden bg-[#1d0b1f] ${className}`}>
+      {src && <img src={src} alt="" loading="lazy" className="sp-zoom-img h-full w-full object-cover"
+        onError={() => { if (!src.includes('/0.jpg') && id) setSrc(`https://i.ytimg.com/vi/${id}/0.jpg`); }} />}
+      <span className="absolute inset-0 bg-black/15 transition-colors group-hover:bg-black/30" />
+      <span className={`absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-[#56195b] shadow-xl transition-transform duration-300 group-hover:scale-110 ${grand ? 'h-20 w-20 sm:h-24 sm:w-24' : 'h-14 w-14'}`}>
+        <Play className={`${grand ? 'h-9 w-9' : 'h-6 w-6'} translate-x-0.5 fill-current`} />
+      </span>
+    </button>
+  );
+}
+
 // --- Prochain direct ------------------------------------------------------------------------------
 
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
@@ -262,7 +325,7 @@ export const STYLES = `
 .sp-pulse{animation:sp-pulse 1.6s infinite}
 .sp-menu{clip-path:circle(0% at calc(100% - 44px) 44px);transition:clip-path .8s cubic-bezier(.7,0,.2,1);pointer-events:none}
 .sp-menu.sp-ouvert{clip-path:circle(150% at calc(100% - 44px) 44px);pointer-events:auto}
-.sp-menu .sp-lien{opacity:0;transform:translateY(60px);transition:opacity .6s,transform .7s cubic-bezier(.2,.7,.2,1),color .3s}
+.sp-menu .sp-lien{opacity:0;transform:translateY(24px);transition:opacity .6s,transform .7s cubic-bezier(.2,.7,.2,1),color .3s}
 .sp-menu.sp-ouvert .sp-lien{opacity:1;transform:none}
 .sp-lien-texte{background:linear-gradient(currentColor,currentColor) 0 100%/0 2px no-repeat;transition:background-size .45s cubic-bezier(.7,0,.2,1)}
 .sp-lien:hover .sp-lien-texte,.sp-lien:focus-visible .sp-lien-texte{background-size:100% 2px}

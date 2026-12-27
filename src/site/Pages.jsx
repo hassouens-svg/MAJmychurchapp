@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Clock, LocateFixed, MapPin, MessageCircle, Navigation, Phone, Search, User, Users } from 'lucide-react';
-import { API, Affiche, BoutonPill, Incline, PRUNE, Reveal, itineraire, pastille, telLien, waLien } from './commun';
+import { ArrowUpRight, CircleCheck, ChevronLeft, ChevronRight, Clock, LocateFixed, MapPin, MessageCircle, Navigation, Phone, Search, User, Users } from 'lucide-react';
+import { API, Affiche, BoutonPill, Incline, PRUNE, Reveal, VideoYoutube, itineraire, pastille, telLien, waLien, youtubeId } from './commun';
 
 /** Pages intérieures : Familles de disciples, Familles d'Impact, STARS, Formations. */
 
@@ -91,10 +91,58 @@ export function PageThematique({ p, sombre }) {
     <>
       <BandeauPage sur={p.sur} titre={p.titre} accroche={p.accroche} image={p.image} noirBlanc={p.noir_blanc} />
       <Presentation p={p} />
+      <Servir s={p.servir} telephone={p.telephone} />
       <Points points={p.points} sombre={sombre} />
       <GaleriePage images={p.galerie} />
       <Appel p={p} />
     </>
+  );
+}
+
+/** Vidéo en grand à côté des conditions pour servir (inspiré de servir.egliseicc.com). */
+function Servir({ s, telephone }) {
+  if (!s || s.actif === false || !youtubeId(s.video)) return null;
+  const points = (s.points || []).filter((x) => x.titre || x.texte);
+  return (
+    <section className="relative overflow-hidden bg-[#fbf8fb] py-20 sm:py-28" data-testid="site-servir">
+      <div className="pointer-events-none absolute -left-40 top-10 h-[520px] w-[520px] rounded-full bg-[#56195b]/[.07] blur-3xl" />
+      <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.45fr_1fr] lg:gap-16">
+        <div>
+          {(s.sur || s.titre) && (
+            <div className="mb-8 lg:hidden">
+              {s.sur && <p className="mb-3 text-sm font-semibold uppercase tracking-[.2em] text-[#56195b]/70">{s.sur}</p>}
+              {s.titre && <h2 className="text-3xl font-bold leading-tight text-[#1d0b1f] sm:text-4xl">{s.titre}</h2>}
+            </div>
+          )}
+          <Reveal de="zoom">
+            <VideoYoutube lien={s.video} image={s.image} titre={s.titre} grand className="rounded-[28px] shadow-2xl ring-1 ring-black/5" />
+          </Reveal>
+        </div>
+        <div>
+          <div className="hidden lg:block">
+            {s.sur && <Reveal><p className="mb-3 text-sm font-semibold uppercase tracking-[.2em] text-[#56195b]/70">{s.sur}</p></Reveal>}
+            {s.titre && <Reveal delai={80}><h2 className="text-4xl font-bold leading-tight text-[#1d0b1f]">{s.titre}</h2></Reveal>}
+          </div>
+          <ul className="space-y-4 lg:mt-8">
+            {points.map((x, k) => (
+              <Reveal as="li" key={`${x.titre}-${k}`} delai={k * 100} de="droite" className="flex items-start gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-[#56195b]/10">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#56195b] text-[#56195b]"><CircleCheck className="h-6 w-6" /></span>
+                <span className="pt-0.5">
+                  {x.titre && <span className="block text-lg font-bold text-[#2d0a4e]">{x.titre}</span>}
+                  {x.texte && <span className="block text-[15px] text-[#56195b]">{x.texte}</span>}
+                </span>
+              </Reveal>
+            ))}
+          </ul>
+          {s.conclusion && <Reveal delai={300}><p className="mt-8 text-xl font-semibold leading-snug text-[#1d0b1f]">{s.conclusion}</p></Reveal>}
+          {s.bouton && (
+            <Reveal delai={380} className="mt-6">
+              <BoutonPill href={s.lien || (telephone ? telLien(telephone) : undefined)} {...(s.lien ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{s.bouton}<ArrowUpRight className="h-4 w-4" /></BoutonPill>
+            </Reveal>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -55,35 +55,52 @@ function MenuPleinEcran({ site, ouvert, onFermer }) {
     return () => { window.removeEventListener('keydown', k); document.body.style.overflow = ''; };
   }, [ouvert, onFermer]);
   const images = MENU.map((m) => m.img(site)).filter(Boolean);
+  const tab = ouvert ? 0 : -1;
+  const r = site.reseaux || {};
+  const reseaux = [['instagram', Instagram, 'Instagram'], ['facebook', Facebook, 'Facebook'], ['youtube', Youtube, 'YouTube']].filter(([k]) => r[k]);
   return (
     <div className={`sp-menu fixed inset-0 z-[1500] bg-[#1d0b1f] text-white ${ouvert ? 'sp-ouvert' : ''}`} aria-hidden={!ouvert} id="menu-site">
-      <div className="mx-auto grid h-full max-w-7xl grid-cols-1 gap-10 overflow-y-auto px-6 pb-10 pt-28 sm:px-10 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:pt-24">
-        <nav aria-label="Menu du site">
-          <ol className="space-y-1 sm:space-y-2">
-            {MENU.map((m, i) => (
-              <li key={m.to}>
-                <Link to={m.to} onClick={onFermer} tabIndex={ouvert ? 0 : -1} onMouseEnter={() => setSurvol(i)} onFocus={() => setSurvol(i)}
-                  className={`sp-lien group flex items-baseline gap-4 py-1.5 ${pathname === m.to ? 'text-white' : 'text-white/60 hover:text-white'}`}
-                  style={{ transitionDelay: ouvert ? `${180 + i * 70}ms` : '0ms' }}>
-                  <span className="w-8 text-sm tabular-nums text-white/40">{deux(i + 1)}</span>
-                  <span className="sp-lien-texte text-[34px] font-semibold leading-tight sm:text-5xl lg:text-6xl">{m.l}</span>
-                </Link>
-              </li>
-            ))}
+      <div className="pointer-events-none absolute -left-32 bottom-0 h-[420px] w-[420px] rounded-full bg-[#56195b]/40 blur-3xl" />
+      <div className="relative mx-auto grid h-full max-w-6xl grid-cols-1 gap-10 overflow-y-auto px-5 pb-8 pt-32 sm:px-8 lg:grid-cols-[1fr_380px] lg:items-center lg:gap-16 lg:pt-24">
+        <nav aria-label="Menu du site" className="flex flex-col">
+          <ol className="divide-y divide-white/10 border-y border-white/10">
+            {MENU.map((m, i) => {
+              const actif = pathname === m.to;
+              return (
+                <li key={m.to}>
+                  <Link to={m.to} onClick={onFermer} tabIndex={tab} onMouseEnter={() => setSurvol(i)} onFocus={() => setSurvol(i)} aria-current={actif ? 'page' : undefined}
+                    className={`sp-lien group flex items-center gap-4 py-3.5 sm:py-4 ${actif ? 'text-white' : 'text-white/70 hover:text-white'}`}
+                    style={{ transitionDelay: ouvert ? `${160 + i * 50}ms` : '0ms' }}>
+                    <span className="w-6 text-xs tabular-nums text-white/35">{deux(i + 1)}</span>
+                    <span className="sp-lien-texte flex-1 text-xl font-semibold sm:text-2xl lg:text-[28px]">{m.l}</span>
+                    {actif ? <span className="h-2 w-2 rounded-full bg-[#c99be0]" /> : <ArrowUpRight className="h-5 w-5 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />}
+                  </Link>
+                </li>
+              );
+            })}
           </ol>
-          <div className="sp-lien mt-10 flex flex-wrap gap-3" style={{ transitionDelay: ouvert ? '650ms' : '0ms' }}>
-            <BoutonPill href={site.don?.lien} target="_blank" rel="noopener noreferrer" variante="blanc" tabIndex={ouvert ? 0 : -1}><HandHeart className="h-4 w-4" />Faire un don</BoutonPill>
-            <BoutonPill href={site.evenements?.lien} target="_blank" rel="noopener noreferrer" variante="contour" tabIndex={ouvert ? 0 : -1}>Nos événements<ArrowUpRight className="h-4 w-4" /></BoutonPill>
+          <div className="sp-lien mt-8 flex flex-wrap items-center gap-3" style={{ transitionDelay: ouvert ? '520ms' : '0ms' }}>
+            <BoutonPill href={site.don?.lien} target="_blank" rel="noopener noreferrer" variante="blanc" className="min-h-[44px] px-5" tabIndex={tab}><HandHeart className="h-4 w-4" />Faire un don</BoutonPill>
+            <BoutonPill href={site.evenements?.lien} target="_blank" rel="noopener noreferrer" variante="contour" className="min-h-[44px] px-5" tabIndex={tab}>Nos événements<ArrowUpRight className="h-4 w-4" /></BoutonPill>
+          </div>
+          <div className="sp-lien mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-white/60" style={{ transitionDelay: ouvert ? '580ms' : '0ms' }}>
+            {site.contact?.telephones?.[0] && <a href={telLien(site.contact.telephones[0])} tabIndex={tab} className="flex items-center gap-2 hover:text-white"><Phone className="h-4 w-4" />{site.contact.telephones[0]}</a>}
+            {reseaux.map(([k, Icone, l]) => (
+              <a key={k} href={r[k]} target="_blank" rel="noopener noreferrer" aria-label={l} tabIndex={tab} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 hover:bg-white hover:text-[#56195b]"><Icone className="h-4 w-4" /></a>
+            ))}
           </div>
         </nav>
-        <div className="relative hidden aspect-[4/5] overflow-hidden rounded-[28px] lg:block">
+        <div className="relative hidden aspect-[4/5] overflow-hidden rounded-[24px] lg:block">
           {MENU.map((m, i) => {
             const src = m.img(site);
             return src ? <img key={m.to} src={src} alt="" className={`sp-apercu absolute inset-0 h-full w-full object-cover ${survol === i ? 'sp-actif' : ''}`} /> : null;
           })}
           {!images.length && <div className="absolute inset-0 bg-[#56195b]" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#1d0b1f]/70 to-transparent" />
-          <p className="absolute bottom-6 left-6 right-6 text-sm text-white/80">{site.contact?.adresse}</p>
+          <div className="absolute inset-0 bg-gradient-to-t from-[#1d0b1f]/80 via-transparent to-transparent" />
+          <div className="absolute bottom-5 left-5 right-5">
+            <p className="text-lg font-semibold">{MENU[survol]?.l}</p>
+            {site.contact?.adresse && <p className="mt-1 flex items-start gap-1.5 text-sm text-white/75"><MapPin className="mt-0.5 h-4 w-4 shrink-0" />{site.contact.adresse}</p>}
+          </div>
         </div>
       </div>
     </div>
@@ -111,7 +128,7 @@ export function Entete({ site }) {
         style={avecBandeau ? { marginBottom: '-88px' } : undefined}>
         <div className="mx-auto flex h-[88px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link to="/site" className="flex min-w-0 items-center gap-3" onClick={() => setOuvert(false)}>
-            <img src="/logo-icc.png" alt="" className="h-10 w-10 shrink-0 rounded-xl bg-white object-contain p-1" />
+            {!(ouvert || surPhoto) && <img src="/logo-icc.png" alt="" className="h-10 w-10 shrink-0 rounded-xl bg-white object-contain p-1" />}
             <span className="min-w-0 leading-tight">
               <span className="block truncate text-[15px] font-bold sm:text-base">{site.nom_court || site.nom}</span>
               <span className={`hidden truncate text-xs sm:block ${ouvert || surPhoto ? 'text-white/70' : 'text-slate-500'}`}>Impact Centre Chrétien</span>

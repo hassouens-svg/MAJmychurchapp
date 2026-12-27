@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ArrowDown, ArrowUp, Download, ExternalLink, ImagePlus, LocateFixed, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download, ExternalLink, ImagePlus, LocateFixed, Play, Plus, RotateCcw, Save, Trash2, Youtube } from 'lucide-react';
+import { miniatureYoutube, youtubeId } from '../site/commun';
 import { QRCodeCanvas } from 'qrcode.react';
 import { Button } from './ui/button';
 import { Switch } from './ui/switch';
@@ -126,6 +127,106 @@ function ListeEditeur({ items, onChange, champs, nouveau, ajouter, appel, image 
         </div>
       ))}
       <Button type="button" variant="outline" onClick={() => onChange([...l, { id: crypto.randomUUID().replace(/-/g, '').slice(0, 12), ...nouveau }])}><Plus className="mr-1.5 h-4 w-4" />{ajouter}</Button>
+    </div>
+  );
+}
+
+/** Aperçu de la miniature d'un lien YouTube (ou de l'image choisie). */
+function ApercuVideo({ lien, image }) {
+  const id = youtubeId(lien);
+  const src = miniatureYoutube(id, image);
+  return (
+    <div className="relative aspect-video overflow-hidden rounded-lg border bg-slate-100">
+      {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center px-2 text-center text-xs text-slate-500">Collez un lien YouTube ou choisissez une photo</span>}
+      {id && <span className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-indigo-700 shadow"><Play className="h-4 w-4 translate-x-px fill-current" /></span>}
+      {lien && !id && <span className="absolute inset-x-0 bottom-0 bg-red-600/90 px-2 py-1 text-center text-[11px] font-medium text-white">Lien YouTube non reconnu</span>}
+    </div>
+  );
+}
+
+function ElementsVie({ items, onChange, appel }) {
+  const l = items || [];
+  const majI = (i, k, v) => onChange(l.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const deplacer = (i, d) => { const n = [...l]; [n[i], n[i + d]] = [n[i + d], n[i]]; onChange(n); };
+  const suppr = (i) => { if (window.confirm('Retirer cet élément ?')) onChange(l.filter((_, j) => j !== i)); };
+  const ajouter = (video) => onChange([...l, { id: crypto.randomUUID().replace(/-/g, '').slice(0, 12), titre: '', lien: video ? '' : undefined, texte: '', image: '' }]);
+  return (
+    <div className="space-y-3">
+      {l.map((x, i) => (
+        <div key={x.id || i} className="grid gap-4 rounded-xl border bg-slate-50 p-3 md:grid-cols-[1fr_240px]">
+          <div className="space-y-3">
+            <div className="flex items-start gap-2">
+              <div className="grid flex-1 gap-3">
+                <Champ label="Lien YouTube (vide pour une photo)"><input className={champ} value={x.lien || ''} placeholder="https://youtu.be/…" onChange={(e) => majI(i, 'lien', e.target.value.trim())} /></Champ>
+                <Champ label="Titre affiché"><input className={champ} value={x.titre || ''} placeholder="ex. La puissance de la prière" onChange={(e) => majI(i, 'titre', e.target.value)} /></Champ>
+              </div>
+              <Ordre i={i} n={l.length} onMove={deplacer} onSuppr={suppr} />
+            </div>
+            <Champ label="Petit texte (facultatif)"><input className={champ} value={x.texte || ''} onChange={(e) => majI(i, 'texte', e.target.value)} /></Champ>
+          </div>
+          <div className="space-y-2">
+            <ApercuVideo lien={x.lien} image={x.image} />
+            <ChampImageCompacte valeur={x.image} onChange={(v) => majI(i, 'image', v)} appel={appel} libelle={youtubeId(x.lien) ? 'Autre miniature' : 'Choisir la photo'} />
+            {x.image && youtubeId(x.lien) && <button type="button" className="w-full text-xs text-slate-500 underline" onClick={() => majI(i, 'image', '')}>Reprendre la miniature YouTube</button>}
+          </div>
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" onClick={() => ajouter(true)}><Youtube className="mr-1.5 h-4 w-4" />Ajouter un enseignement YouTube</Button>
+        <Button type="button" variant="outline" onClick={() => ajouter(false)}><ImagePlus className="mr-1.5 h-4 w-4" />Ajouter une photo</Button>
+      </div>
+    </div>
+  );
+}
+
+function ChampImageCompacte({ valeur, onChange, appel, libelle }) {
+  const ref = useRef(null);
+  const [envoi, setEnvoi] = useState(false);
+  const choisir = async (ev) => {
+    const f = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!f) return;
+    if (!f.type.startsWith('image/')) { toast.error('Choisissez une image.'); return; }
+    setEnvoi(true);
+    try {
+      const d = await appel('/site/images', { method: 'POST', body: JSON.stringify(await preparerImage(f)) });
+      onChange(d.url);
+      toast.success('Image envoyée. Pensez à enregistrer.');
+    } catch (e) { toast.error(e.message || 'Envoi impossible.'); } finally { setEnvoi(false); }
+  };
+  return (
+    <>
+      <input ref={ref} type="file" accept="image/*" className="hidden" onChange={choisir} />
+      <Button type="button" variant="outline" size="sm" className="w-full" disabled={envoi} onClick={() => ref.current?.click()} data-valeur={valeur || ''}>
+        <ImagePlus className="mr-1.5 h-4 w-4" />{envoi ? 'Envoi…' : libelle}
+      </Button>
+    </>
+  );
+}
+
+/** Section « Servir » de la page STARS : vidéo YouTube et conditions. */
+function EditeurServir({ s, onChange, appel }) {
+  return (
+    <div className="space-y-3 rounded-xl border border-indigo-100 bg-indigo-50/40 p-3">
+      <label className="flex items-center gap-2 text-sm font-medium"><Switch checked={s.actif !== false} onCheckedChange={(v) => onChange('actif', v)} />Section « Servir » avec la vidéo (après la présentation)</label>
+      <div className="grid gap-4 md:grid-cols-[1fr_240px]">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Champ label="Petit titre"><input className={champ} value={s.sur || ''} onChange={(e) => onChange('sur', e.target.value)} /></Champ>
+          <Champ label="Titre"><input className={champ} value={s.titre || ''} onChange={(e) => onChange('titre', e.target.value)} /></Champ>
+          <Champ label="Lien de la vidéo YouTube" className="sm:col-span-2"><input className={champ} value={s.video || ''} placeholder="https://youtu.be/…" onChange={(e) => onChange('video', e.target.value.trim())} /></Champ>
+          <Champ label="Phrase de conclusion" className="sm:col-span-2"><textarea className={zone} value={s.conclusion || ''} onChange={(e) => onChange('conclusion', e.target.value)} /></Champ>
+          <Champ label="Texte du bouton"><input className={champ} value={s.bouton || ''} onChange={(e) => onChange('bouton', e.target.value)} /></Champ>
+          <Champ label="Lien du bouton" aide="Vide : appelle le numéro de la page."><input className={champ} value={s.lien || ''} placeholder="https://…" onChange={(e) => onChange('lien', e.target.value.trim())} /></Champ>
+        </div>
+        <div className="space-y-2">
+          <ApercuVideo lien={s.video} image={s.image} />
+          <ChampImageCompacte valeur={s.image} onChange={(v) => onChange('image', v)} appel={appel} libelle="Autre miniature" />
+          {s.image && <button type="button" className="w-full text-xs text-slate-500 underline" onClick={() => onChange('image', '')}>Reprendre la miniature YouTube</button>}
+        </div>
+      </div>
+      <p className="text-xs font-medium text-slate-600">Conditions affichées à côté de la vidéo</p>
+      <ListeEditeur items={s.points} onChange={(v) => onChange('points', v)} ajouter="Ajouter une condition" nouveau={{ titre: '', texte: '' }}
+        champs={[{ k: 'titre', label: 'En gras' }, { k: 'texte', label: 'Suite' }]} />
     </div>
   );
 }
@@ -484,6 +585,7 @@ export default function SiteEditeur({ appel }) {
               <label className="flex items-start gap-2 text-sm"><Switch checked={p.details_complets !== false} onCheckedChange={(v) => m('details_complets', v)} />
                 <span>Carte détaillée : position exacte des maisons, adresse, photos et pilotes avec leur téléphone (comme « Trouver ma FI »). Sinon, position approximative sans adresse.</span></label>
             )}
+            {cle === 'stars' && <EditeurServir s={p.servir || {}} onChange={(k, v) => m('servir', { ...(p.servir || {}), [k]: v })} appel={appel} />}
             {!['fi', 'competences', 'fdd'].includes(cle) && (
               <div>
                 <p className="mb-2 text-xs font-medium text-slate-600">Photos de la page</p>
@@ -554,16 +656,24 @@ export default function SiteEditeur({ appel }) {
         <Button type="button" variant="outline" onClick={() => majListe('programme', (l) => [...l, { id: crypto.randomUUID().slice(0, 8), jour: '', titre: 'Nouveau rendez-vous' }])}><Plus className="mr-1.5 h-4 w-4" />Ajouter un rendez-vous</Button>
       </Bloc>
 
-      <Bloc titre="Galerie photos" description="La première photo s'affiche en grand.">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {(c.galerie || []).map((g, i) => (
-            <div key={`${g}-${i}`} className="space-y-1">
-              <ChampImage label={`Photo ${i + 1}`} valeur={g} onChange={(v) => majListe('galerie', (l) => { l[i] = v; return l; })} appel={appel} format="aspect-[4/3]" />
-              <Ordre i={i} n={c.galerie.length} onMove={deplacer('galerie')} onSuppr={supprimer('galerie')} />
-            </div>
+      <Bloc titre="La vie de l'église : enseignements et photos" description="Collez un lien YouTube : la miniature et votre titre s'affichent, la vidéo se lit sur le site. Sans lien, c'est une simple photo.">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Champ label="Petit titre"><input className={champ} value={c.vie?.sur || ''} onChange={(e) => maj('vie.sur', e.target.value)} /></Champ>
+          <Champ label="Titre de la section"><input className={champ} value={c.vie?.titre || ''} onChange={(e) => maj('vie.titre', e.target.value)} /></Champ>
+          <Champ label="Texte (facultatif)" className="sm:col-span-2"><textarea className={zone} value={c.vie?.texte || ''} onChange={(e) => maj('vie.texte', e.target.value)} /></Champ>
+        </div>
+        <ElementsVie items={c.vie?.elements?.length ? c.vie.elements : (c.galerie || []).filter(Boolean).map((image, i) => ({ id: `g${i}`, image, titre: '', lien: '' }))}
+          onChange={(v) => maj('vie.elements', v)} appel={appel} />
+      </Bloc>
+
+      <Bloc titre="Petits titres de la page d'accueil" description="Les mots au-dessus des titres de section et le texte de certains boutons.">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[['bouton_rejoindre', 'Bandeau : 2e bouton'], ['bienvenue_sur', 'Bienvenue : petit titre'], ['programme_sur', 'Programme : petit titre'],
+            ['evenements_sur', 'Événements : petit titre'], ['evenements_bouton', 'Événements : bouton'], ['extensions_sur', 'Extensions : petit titre'],
+            ['contact_sur', 'Contact : petit titre'], ['contact_titre', 'Contact : titre']].map(([k, l]) => (
+            <Champ key={k} label={l}><input className={champ} value={c.libelles?.[k] ?? ''} onChange={(e) => maj(`libelles.${k}`, e.target.value)} /></Champ>
           ))}
         </div>
-        <Button type="button" variant="outline" onClick={() => majListe('galerie', (l) => [...l, ''])}><Plus className="mr-1.5 h-4 w-4" />Ajouter une photo</Button>
       </Bloc>
 
       <div className="grid gap-4 lg:grid-cols-2">

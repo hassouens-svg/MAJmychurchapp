@@ -177,6 +177,21 @@ DEFAUT: Dict[str, Any] = {
                 {"titre": "Intercession", "texte": "Porter l'église et la ville dans la prière."},
                 {"titre": "Évangélisation", "texte": "Aller vers les autres pour partager la bonne nouvelle."},
             ],
+            "servir": {
+                "actif": True,
+                "sur": "Servir Dieu",
+                "titre": "7 bénédictions que tu vivras en servant",
+                "video": "https://youtu.be/8qt8aNj4050",
+                "image": "",
+                "points": [
+                    {"titre": "Vous êtes membre", "texte": "de la grande famille ICC ?"},
+                    {"titre": "Vous avez validé", "texte": "le 101 du PCNC ?"},
+                    {"titre": "Vous désirez servir Dieu", "texte": "et écrire une part de l'histoire ?"},
+                ],
+                "conclusion": "Alors rejoignez une armée de serviteurs qui œuvrent pour l'expansion du Royaume de Dieu !",
+                "bouton": "Je veux servir",
+                "lien": "",
+            },
             "cta_titre": "Voulez-vous devenir STAR ?",
             "cta_texte": "Contactez-nous pour découvrir le département qui vous correspond.",
             "telephone": "+33 6 50 60 71 33",
@@ -241,6 +256,12 @@ DEFAUT: Dict[str, Any] = {
          "affiche": "/site/dimanche.webp"},
     ],
     "galerie": ["/site/louange.webp", "/site/predication.webp", "/site/assemblee.webp", "/site/hero.webp"],
+    # Petits titres de la page d'accueil
+    "libelles": {"bouton_rejoindre": "Nous rejoindre", "bienvenue_sur": "Bienvenue", "programme_sur": "Chaque semaine",
+                 "evenements_sur": "My Events Church", "evenements_bouton": "Voir les événements",
+                 "extensions_sur": "Une famille, plusieurs adresses", "contact_sur": "Venez nous voir", "contact_titre": "Nous trouver"},
+    # « La vie de l'église » : enseignements YouTube et photos. Vide = les photos de « galerie ».
+    "vie": {"sur": "La vie de l'église", "titre": "Louer, prier, grandir ensemble", "texte": "", "elements": []},
     "evenements": {
         "titre": "Nos événements",
         "texte": "Conférences, concerts, séminaires : retrouvez tous nos événements et inscrivez-vous en ligne.",

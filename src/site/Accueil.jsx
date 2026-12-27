@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
 import {
-  ArrowRight, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clock, HandHeart, MapPin, Navigation, Phone,
+  ArrowRight, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clock, HandHeart, MapPin, Navigation, Phone, Play, Youtube,
 } from 'lucide-react';
 import {
-  API, Affiche, BoutonPill, Incline, Reveal, SERIF, Titre, itineraire, pastille, telLien, useMouvementReduit,
+  API, Affiche, BoutonPill, Incline, LecteurVideo, Reveal, SERIF, Titre, itineraire, miniatureYoutube, pastille, telLien, useMouvementReduit, youtubeId,
 } from './commun';
 import { CarteExtension } from './Extensions';
 
@@ -44,7 +44,7 @@ function TitreHero({ titre = '' }) {
   );
 }
 
-function Carrousel({ hero }) {
+function Carrousel({ hero, lib = {} }) {
   const images = (hero.images?.length ? hero.images : [hero.image]).filter(Boolean);
   const duree = Math.max(3, Number(hero.intervalle) || 5) * 1000;
   const [i, setI] = useState(0);
@@ -75,7 +75,7 @@ function Carrousel({ hero }) {
         {hero.sous_titre && <p className="sp-monte mt-6 max-w-2xl text-lg leading-relaxed text-white/85 sm:text-xl" style={{ animationDelay: '.15s' }}>{hero.sous_titre}</p>}
         <div className="sp-monte mt-9 flex flex-wrap gap-3" style={{ animationDelay: '.3s' }}>
           <BoutonPill to="/site#programme" variante="blanc">{hero.bouton || 'Découvrir le programme'}<ArrowRight className="h-4 w-4" /></BoutonPill>
-          <BoutonPill to="/site/familles-de-disciples" variante="contour">Nous rejoindre</BoutonPill>
+          <BoutonPill to="/site/familles-de-disciples" variante="contour">{lib.bouton_rejoindre || 'Nous rejoindre'}</BoutonPill>
         </div>
         {images.length > 1 && (
           <div className="mt-14 flex items-center gap-4">
@@ -238,12 +238,15 @@ export default function Accueil({ site }) {
     return () => clearTimeout(t);
   }, [hash]);
   const b = site.bienvenue || {};
-  const galerie = (site.galerie || []).filter(Boolean);
+  const lib = site.libelles || {};
+  const [video, setVideo] = useState(null);
+  const vie = (site.vie?.elements?.length ? site.vie.elements : (site.galerie || []).map((image) => ({ image })))
+    .filter((el) => el && (el.image || youtubeId(el.lien)));
   const extensions = site.expansions || [];
 
   return (
     <>
-      <Carrousel hero={site.hero || {}} />
+      <Carrousel hero={site.hero || {}} lib={lib} />
       <Defilant mots={(site.vision?.points || []).map((p) => p.titre).filter(Boolean).concat(site.nom_court || 'ICC Dijon')} />
 
       {!!site.leaders?.length && <Leaders leaders={site.leaders} />}
@@ -251,7 +254,7 @@ export default function Accueil({ site }) {
       {/* Bienvenue */}
       <section className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-24 sm:px-6 lg:grid-cols-2 lg:gap-20">
         <div>
-          <Titre sur="Bienvenue">{b.titre}</Titre>
+          <Titre sur={lib.bienvenue_sur ?? 'Bienvenue'}>{b.titre}</Titre>
           <Reveal delai={150}><p className="-mt-4 whitespace-pre-line text-lg leading-relaxed text-[#32373c]">{b.texte}</p></Reveal>
           {site.contact?.adresse && (
             <Reveal delai={250}><p className="mt-7 flex items-start gap-2 text-[15px] font-medium text-[#56195b]"><MapPin className="mt-0.5 h-5 w-5 shrink-0" />{site.contact.adresse}</p></Reveal>
@@ -269,7 +272,7 @@ export default function Accueil({ site }) {
       {/* Programme */}
       <section id="programme" className="scroll-mt-24 bg-[#fbf8fb] py-24">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <Titre sur="Chaque semaine">{site.programme_titre || 'Notre programme'}</Titre>
+          <Titre sur={lib.programme_sur ?? 'Chaque semaine'}>{site.programme_titre || 'Notre programme'}</Titre>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {(site.programme || []).map((p, k) => (
               <Reveal key={p.id || p.jour} delai={k * 90} className="h-full">
@@ -291,17 +294,32 @@ export default function Accueil({ site }) {
         </div>
       </section>
 
-      {/* Galerie */}
-      {!!galerie.length && (
-        <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
-          <Titre sur="La vie de l'église">Louer, prier, grandir ensemble</Titre>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-            {galerie.map((g, k) => {
-              const grande = k === 0 && galerie.length % 4 === 1;
+      {/* La vie de l'église : enseignements (YouTube) et photos */}
+      {!!vie.length && (
+        <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6" data-testid="site-vie">
+          <Titre sur={site.vie?.sur || "La vie de l'église"}>{site.vie?.titre || 'Louer, prier, grandir ensemble'}</Titre>
+          {site.vie?.texte && <Reveal><p className="-mt-4 mb-10 max-w-3xl text-lg leading-relaxed text-[#32373c]">{site.vie.texte}</p></Reveal>}
+          <div className={`grid gap-x-5 gap-y-8 sm:grid-cols-2 ${vie.length % 3 === 0 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
+            {vie.map((el, k) => {
+              const id = youtubeId(el.lien);
+              const ouvrir = () => (id ? setVideo({ id, titre: el.titre }) : el.image && setAffiche({ affiche: el.image, titre: el.titre || 'Photo' }));
               return (
-                <Reveal key={`${g}-${k}`} delai={k * 80} de="zoom" className={grande ? 'col-span-2 row-span-2' : ''}>
-                  <button type="button" onClick={() => setAffiche({ affiche: g, titre: 'Photo' })} className="group block h-full w-full overflow-hidden rounded-[24px]" aria-label="Agrandir la photo">
-                    <img src={g} alt="" loading="lazy" className="sp-zoom-img h-full w-full object-cover" style={{ aspectRatio: grande ? '1 / 1' : '4 / 3' }} />
+                <Reveal key={el.id || `${el.image}-${k}`} delai={k * 80} de="zoom">
+                  <button type="button" onClick={ouvrir} className="group block w-full text-left" aria-label={id ? `Regarder : ${el.titre || 'la vidéo'}` : 'Agrandir la photo'}>
+                    <span className="relative block aspect-video overflow-hidden rounded-[22px] bg-[#1d0b1f] shadow-sm ring-1 ring-black/5">
+                      {miniatureYoutube(id, el.image) && <img src={miniatureYoutube(id, el.image)} alt="" loading="lazy" className="sp-zoom-img h-full w-full object-cover" />}
+                      {id && (
+                        <>
+                          <span className="absolute inset-0 bg-gradient-to-t from-black/45 to-transparent" />
+                          <span className="absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-[#56195b] shadow-lg transition-transform duration-300 group-hover:scale-110">
+                            <Play className="h-6 w-6 translate-x-0.5 fill-current" />
+                          </span>
+                          <span className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm"><Youtube className="h-3.5 w-3.5" />Enseignement</span>
+                        </>
+                      )}
+                    </span>
+                    {el.titre && <span className="mt-3 block text-[17px] font-semibold leading-snug text-[#1d0b1f] transition-colors group-hover:text-[#56195b]">{el.titre}</span>}
+                    {el.texte && <span className="mt-1 block text-sm leading-relaxed text-slate-600">{el.texte}</span>}
                   </button>
                 </Reveal>
               );
@@ -315,11 +333,11 @@ export default function Accueil({ site }) {
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div className="max-w-2xl">
-              <Reveal><p className="mb-3 text-sm font-semibold uppercase tracking-[.18em] text-white/60">My Events Church</p></Reveal>
+              <Reveal><p className="mb-3 text-sm font-semibold uppercase tracking-[.18em] text-white/60">{lib.evenements_sur ?? 'My Events Church'}</p></Reveal>
               <Reveal delai={100}><h2 className="text-3xl font-bold leading-tight sm:text-5xl">{site.evenements?.titre}</h2></Reveal>
               <Reveal delai={200}><p className="mt-5 text-lg text-white/80">{site.evenements?.texte}</p></Reveal>
             </div>
-            <Reveal delai={250}><BoutonPill href={site.evenements?.lien} target="_blank" rel="noopener noreferrer" variante="blanc">Voir les événements<ArrowUpRight className="h-4 w-4" /></BoutonPill></Reveal>
+            <Reveal delai={250}><BoutonPill href={site.evenements?.lien} target="_blank" rel="noopener noreferrer" variante="blanc">{lib.evenements_bouton || 'Voir les événements'}<ArrowUpRight className="h-4 w-4" /></BoutonPill></Reveal>
           </div>
           {!!evts.length && (
             <div className="mt-12 grid gap-5 md:grid-cols-3">
@@ -345,7 +363,7 @@ export default function Accueil({ site }) {
       {!!extensions.length && (
         <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-x-6">
-            <Titre sur="Une famille, plusieurs adresses">{site.expansions_titre}</Titre>
+            <Titre sur={lib.extensions_sur ?? 'Une famille, plusieurs adresses'}>{site.expansions_titre}</Titre>
             <Reveal className="mb-10"><BoutonPill to="/site/extensions" variante="contourPrune">Voir toutes nos extensions<ArrowRight className="h-4 w-4" /></BoutonPill></Reveal>
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -374,7 +392,7 @@ export default function Accueil({ site }) {
       <section id="contact" className="scroll-mt-24 bg-[#fbf8fb] py-24">
         <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-2">
           <div>
-            <Titre sur="Venez nous voir">Nous trouver</Titre>
+            <Titre sur={lib.contact_sur ?? 'Venez nous voir'}>{lib.contact_titre || 'Nous trouver'}</Titre>
             <div className="-mt-4 space-y-4 text-lg text-[#32373c]">
               {site.contact?.adresse && <p className="flex gap-3"><MapPin className="mt-1 h-5 w-5 shrink-0 text-[#56195b]" />{site.contact.adresse}</p>}
               {(site.contact?.telephones || []).filter(Boolean).map((t) => (
@@ -398,6 +416,7 @@ export default function Accueil({ site }) {
       </section>
 
       {affiche && <Affiche src={affiche.affiche} alt={affiche.titre} onClose={() => setAffiche(null)} />}
+      {video && <LecteurVideo id={video.id} titre={video.titre} onClose={() => setVideo(null)} />}
     </>
   );
 }
