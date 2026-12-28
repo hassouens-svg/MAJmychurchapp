@@ -9,7 +9,7 @@ import autoTable from 'jspdf-autotable';
 import AppShell from '../components/AppShell';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { lienPublic } from '../lib/eglise';
-import { PlanningTableau, pdfPlanningA3 } from '../components/stars/PlanningTableau';
+import { PlanningTableau, pdfPlanning } from '../components/stars/PlanningTableau';
 import { couleurDept, dateCourte, dateLongue, iso, starsApi, useVilleStars } from '../lib/stars';
 
 /** Plannings d'événement à remplir par lien (ex. « Planning de service Nuit de la Traversée »). */
@@ -241,7 +241,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
 
   const pdf = () => {
     if (vue === 'grille') {
-      pdfPlanningA3({ titre: c.titre, sousTitre: [`Ministère des STARS · ${c.ville}`, c.date && dateLongue(c.date)].filter(Boolean).join(' · '),
+      pdfPlanning({ titre: c.titre, sousTitre: [`Ministère des STARS · ${c.ville}`, c.date && dateLongue(c.date)].filter(Boolean).join(' · '),
         lignes: parDept.map(([d, l]) => ({ departement: d, personnes: l })), moments });
       return;
     }
@@ -328,7 +328,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => copier(c)} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white px-3 text-sm font-semibold text-indigo-700"><Copy className="h-4 w-4" />Copier le lien</button>
-          <button type="button" onClick={pdf} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white/15 px-3 text-sm font-semibold hover:bg-white/25" data-testid="collecte-pdf"><Download className="h-4 w-4" />{vue === 'grille' ? 'PDF A3' : 'PDF'}</button>
+          <button type="button" onClick={pdf} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white/15 px-3 text-sm font-semibold hover:bg-white/25" data-testid="collecte-pdf"><Download className="h-4 w-4" />PDF</button>
           <button type="button" onClick={onModifier} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white/15 px-3 text-sm font-semibold hover:bg-white/25"><Pencil className="h-4 w-4" />Modifier</button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { PlanningTableau, pdfPlanningA3 } from '../components/stars/PlanningTableau';
+import { PlanningTableau, pdfPlanning } from '../components/stars/PlanningTableau';
 import { CalendarDays, Check, Download, ChevronLeft, LayoutGrid, Loader2, MapPin, Search, UserPlus, Users, X } from 'lucide-react';
 import { enteteEglise } from '../lib/eglise';
 import { couleurDept, dateLongue } from '../lib/stars';
@@ -278,16 +278,16 @@ export default function PlanningStarsPublicPage() {
   );
 }
 
-/** Planning complet, en lecture : le même tableau que dans la gestion, imprimable en A3 paysage. */
+/** Planning complet, en lecture : le même tableau que dans la gestion, imprimable en paysage. */
 function PlanningComplet({ p }) {
   const lignes = p.departements.filter((d) => d.inscrits.length).map((d) => ({ departement: d.nom, personnes: d.inscrits }));
   const sousTitre = [`Ministère des STARS · ${p.ville}`, p.date && dateLongue(p.date)].filter(Boolean).join(' · ');
   return (
     <section className="space-y-3" data-testid="planning-complet">
       <div className="flex justify-end">
-        <button type="button" onClick={() => pdfPlanningA3({ titre: p.titre, sousTitre, lignes, moments: p.moments })} disabled={!lignes.length}
+        <button type="button" onClick={() => pdfPlanning({ titre: p.titre, sousTitre, lignes, moments: p.moments })} disabled={!lignes.length}
           className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50" data-testid="planning-pdf">
-          <Download className="h-4 w-4" />Télécharger (PDF A3)
+          <Download className="h-4 w-4" />Télécharger le PDF
         </button>
       </div>
       <PlanningTableau titre={p.titre} sousTitre={sousTitre} lignes={lignes} moments={p.moments} />

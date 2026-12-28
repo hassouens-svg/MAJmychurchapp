@@ -518,11 +518,12 @@ async def lire_public(jeton: str):
     for d in membres:
         membres[d].sort(key=lambda x: x["nom"].lower())
     reps = await db.stars_collecte_reponses.find({"collecte_id": c["id"], "statut": {"$ne": "a_valider"}},
-                                                 {"_id": 0, "departement": 1, "nom": 1, "role": 1, "moments": 1, "star_id": 1}).to_list(None)
+                                                 {"_id": 0, "departement": 1, "nom": 1, "role": 1, "moments": 1, "star_id": 1, "badge": 1}).to_list(None)
     inscrits = {}
     for r in (await _avec_prenom_nom(reps, c["ville"]) if c.get("planning_public", True) else []):
         inscrits.setdefault(r["departement"], []).append({"nom": r["nom"], "prenom": r["prenom"], "nom_famille": r["nom_famille"],
-                                                         "role": r.get("role", ""), "moments": r.get("moments", [])})
+                                                         "role": r.get("role", ""), "moments": r.get("moments", []),
+                                                         "badge": r.get("badge", "")})
     return {
         "titre": c["titre"], "description": c.get("description", ""), "date": c.get("date", ""), "ville": c["ville"],
         "actif": c.get("actif", True), "moments": c.get("moments", []), "roles": c.get("roles", []),
