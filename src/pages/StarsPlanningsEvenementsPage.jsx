@@ -16,6 +16,47 @@ import { couleurDept, dateCourte, dateLongue, iso, starsApi, useVilleStars } fro
 const bouton = 'inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50';
 const champ = 'h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15';
 const lien = (c) => lienPublic(`/planning-stars/${c.jeton}`);
+const TYPES_Q = [['oui_non', 'Oui / Non'], ['choix', 'Choix dans une liste'], ['texte', 'Réponse libre']];
+
+function EditeurQuestions({ questions, onChange }) {
+  const maj = (k, v) => onChange(questions.map((q, i) => (i === k ? { ...q, ...v } : q)));
+  const deplacer = (k, d) => { const l = [...questions]; [l[k], l[k + d]] = [l[k + d], l[k]]; onChange(l); };
+  return (
+    <div className="rounded-lg border border-slate-200 p-3" data-testid="questions-editeur">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="text-sm font-semibold text-slate-800">Questions personnalisées <span className="font-normal text-slate-500">(facultatif)</span></p>
+        {questions.length < 10 && (
+          <button type="button" onClick={() => onChange([...questions, { texte: '', type: 'oui_non', options: '', obligatoire: false }])} className="inline-flex items-center gap-1 text-sm font-medium text-indigo-700 hover:underline" data-testid="question-ajouter">
+            <Plus className="h-4 w-4" />Ajouter une question
+          </button>
+        )}
+      </div>
+      {!questions.length && <p className="text-xs text-slate-500">Exemple : « Serez-vous à la répétition de samedi ? », « Taille de t-shirt ».</p>}
+      <div className="space-y-3">
+        {questions.map((q, k) => (
+          <div key={q.id || k} className="rounded-md bg-slate-50 p-3">
+            <div className="flex gap-2">
+              <input className="h-9 flex-1 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-500" placeholder={`Question ${k + 1}`} value={q.texte} onChange={(e) => maj(k, { texte: e.target.value })} data-testid={`question-texte-${k}`} />
+              <button type="button" disabled={k === 0} onClick={() => deplacer(k, -1)} className="rounded px-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30" aria-label="Monter">↑</button>
+              <button type="button" disabled={k === questions.length - 1} onClick={() => deplacer(k, 1)} className="rounded px-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30" aria-label="Descendre">↓</button>
+              <button type="button" onClick={() => onChange(questions.filter((_, i) => i !== k))} className="rounded p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" aria-label="Supprimer la question"><Trash2 className="h-4 w-4" /></button>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <select className="h-9 rounded-md border border-slate-200 bg-white px-2 text-sm" value={q.type} onChange={(e) => maj(k, { type: e.target.value })} aria-label="Type de réponse" data-testid={`question-type-${k}`}>
+                {TYPES_Q.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+              </select>
+              <label className="flex items-center gap-1.5 text-sm text-slate-700"><input type="checkbox" className="h-4 w-4" checked={q.obligatoire} onChange={(e) => maj(k, { obligatoire: e.target.checked })} />Obligatoire</label>
+            </div>
+            {q.type === 'choix' && (
+              <textarea className="mt-2 h-20 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500" placeholder={'Un choix par ligne\nS\nM\nL'} value={q.options} onChange={(e) => maj(k, { options: e.target.value })} data-testid={`question-options-${k}`} />
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const prochainsDimanches = (n = 6) => {
   const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
   return Array.from({ length: n }, (_, k) => { const x = new Date(d); x.setDate(d.getDate() + k * 7); return iso(x); });
@@ -35,7 +76,8 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
     const i = initial || {};
     setF({ titre: i.titre || '', date: i.date || '', description: i.description || '', departements: i.departements || [],
       moments: (i.moments || []).join('\n'), roles: (i.roles || []).join('\n'), type: i.type || 'evenement',
-      planning_service: i.planning_service !== false, planning_public: i.planning_public !== false, question_badge: i.question_badge !== false });
+      planning_service: i.planning_service !== false, planning_public: i.planning_public !== false, question_badge: i.question_badge !== false,
+      questions: (i.questions || []).map((q) => ({ ...q, options: (q.options || []).join('\n') })) });
     setTous(!(i.departements || []).length);
   }, [ouvert, initial]);
   if (!f) return null;
@@ -53,10 +95,13 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
     if (!f.titre.trim()) { toast.error('Donnez un titre au planning.'); return; }
     if (!tous && !f.departements.length) { toast.error('Choisissez au moins un département.'); return; }
     if (f.planning_service && !f.date) { toast.error('Choisissez la date dans le calendrier.'); return; }
+    const qChoix = f.questions.find((q) => q.texte.trim() && q.type === 'choix' && lignes(q.options).length < 2);
+    if (qChoix) { toast.error(`« ${qChoix.texte} » : proposez au moins deux choix.`); return; }
     setEnvoi(true);
     try {
       await onSave({ titre: f.titre, date: f.date || '', description: f.description, departements: tous ? [] : f.departements, moments: lignes(f.moments), roles: lignes(f.roles),
-        type: f.type, planning_service: f.planning_service, planning_public: f.planning_public, question_badge: f.question_badge });
+        type: f.type, planning_service: f.planning_service, planning_public: f.planning_public, question_badge: f.question_badge,
+        questions: f.questions.filter((q) => q.texte.trim()).map((q) => ({ ...q, options: q.type === 'choix' ? lignes(q.options) : [] })) });
       onClose();
     } catch (err) { toast.error(err.message); } finally { setEnvoi(false); }
   };
@@ -115,6 +160,7 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
               </div>
             )}
           </div>
+          <EditeurQuestions questions={f.questions} onChange={(questions) => setF({ ...f, questions })} />
           <div className="space-y-2 rounded-lg bg-slate-50 p-3">
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={f.planning_service} onChange={(e) => setF({ ...f, planning_service: e.target.checked })} />
               <span><b>Ajouter au planning de service</b> à cette date : chaque inscription apparaît dans le planning de son département. Ce qui y est déjà saisi n&apos;est pas touché.</span></label>
@@ -170,21 +216,28 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
       const avecMoments = moments.length > 0;
       const body = [];
       parDept.forEach(([d, l]) => {
-        const vide = avecMoments ? ['—', '', '', '', ''] : ['—', '', '', ''];
+        const vide = ['—', ...Array((avecMoments ? 4 : 3) + questions.length).fill('')];
         if (!l.length) { body.push([{ content: d, styles: { fontStyle: 'bold' } }, ...vide]); return; }
         l.forEach((r, i) => {
-          const cellules = [r.nom, r.role || '', ...(avecMoments ? [(r.moments || []).join(', ')] : []), r.badge === 'non' ? 'Non' : r.badge === 'oui' ? 'Oui' : '', r.commentaire || ''];
+          const cellules = [r.nom, r.role || '', ...(avecMoments ? [(r.moments || []).join(', ')] : []), r.badge === 'non' ? 'Non' : r.badge === 'oui' ? 'Oui' : '', ...questions.map((q) => valeurQ(r, q)), r.commentaire || ''];
           body.push(i === 0 ? [{ content: d, rowSpan: l.length, styles: { fontStyle: 'bold' } }, ...cellules] : cellules);
         });
       });
       autoTable(doc, {
-        startY: 29, head: [['Département', 'Nom', 'Rôle', ...(avecMoments ? ['Moments'] : []), 'Badge', 'Commentaire']], body,
+        startY: 29, head: [['Département', 'Nom', 'Rôle', ...(avecMoments ? ['Moments'] : []), 'Badge', ...questions.map((q) => q.texte), 'Commentaire']], body,
         styles: { fontSize: 9, cellPadding: 2.2, valign: 'top' }, headStyles: { fillColor: [79, 70, 229] },
       });
     }
     doc.save(`${c.titre.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`);
   };
 
+  const questions = c.questions || [];
+  const resume = questions.map((q) => {
+    const vals = reps.map((r) => r.questions?.[q.id]).filter(Boolean);
+    const comptes = q.type === 'texte' ? [] : (q.type === 'oui_non' ? ['oui', 'non'] : q.options).map((o) => [o, vals.filter((v) => v === o).length]);
+    return { q, vals, comptes };
+  });
+  const valeurQ = (r, q) => { const v = r.questions?.[q.id] || ''; return q.type === 'oui_non' ? ({ oui: 'Oui', non: 'Non' }[v] || '') : v; };
   const sansBadge = reps.filter((r) => r.badge === 'non').sort((a, b) => a.departement.localeCompare(b.departement, 'fr') || a.nom.localeCompare(b.nom, 'fr'));
   const pdfBadges = () => {
     const doc = new jsPDF();
@@ -246,6 +299,33 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
         </div>
       )}
 
+      {data && !!questions.length && (
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="resume-questions">
+          {resume.map(({ q, vals, comptes }) => (
+            <div key={q.id} className="rounded-xl border border-slate-200 bg-white p-4">
+              <p className="text-sm font-semibold text-slate-900">{q.texte}</p>
+              <p className="text-xs text-slate-500">{vals.length} réponse{vals.length > 1 ? 's' : ''} sur {reps.length}</p>
+              {q.type === 'texte' ? (
+                <ul className="mt-2 max-h-32 space-y-1 overflow-y-auto text-sm text-slate-700">
+                  {reps.filter((r) => r.questions?.[q.id]).map((r) => <li key={r.id}><span className="font-medium">{r.nom}</span> : {r.questions[q.id]}</li>)}
+                  {!vals.length && <li className="text-slate-400">Aucune réponse</li>}
+                </ul>
+              ) : (
+                <div className="mt-2 space-y-1.5">
+                  {comptes.map(([o, n]) => (
+                    <div key={o} className="flex items-center gap-2 text-sm">
+                      <span className="w-20 shrink-0 truncate text-slate-600" title={o}>{q.type === 'oui_non' ? (o === 'oui' ? 'Oui' : 'Non') : o}</span>
+                      <span className="relative h-3.5 flex-1"><span className="absolute inset-y-0 left-0 rounded-r-[4px] bg-indigo-500" style={{ width: `${vals.length ? (n / vals.length) * 100 : 0}%`, minWidth: n ? 4 : 0 }} /></span>
+                      <span className="w-6 text-right tabular-nums text-slate-700">{n}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex gap-1 rounded-md bg-slate-100 p-1 text-sm">
           <button type="button" onClick={() => setVue('liste')} className={`flex items-center gap-1.5 rounded px-3 py-1.5 ${vue === 'liste' ? 'bg-white font-semibold shadow-sm' : 'text-slate-600'}`}><Rows3 className="h-4 w-4" />Par département</button>
@@ -272,6 +352,9 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-slate-900">{r.nom}{r.badge === 'non' && <span className="ml-1.5 rounded bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-800">sans badge</span>}{r.badge === 'oui' && <span className="ml-1.5 rounded bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700">badge</span>}</p>
                         <p className="text-slate-600">{[r.role, (r.moments || []).join(', ')].filter(Boolean).join(' · ') || <span className="text-slate-400">Rôle non précisé</span>}</p>
+                        {questions.some((q) => r.questions?.[q.id]) && (
+                          <p className="mt-0.5 text-xs text-slate-600">{questions.filter((q) => r.questions?.[q.id]).map((q) => `${q.texte.replace(/[\s?:]+$/, "")} : ${valeurQ(r, q)}`).join(' · ')}</p>
+                        )}
                         {r.commentaire && <p className="mt-0.5 text-xs italic text-slate-500">« {r.commentaire} »</p>}
                       </div>
                       <button type="button" onClick={() => supprimer(r)} className="rounded p-1 text-slate-300 hover:bg-rose-50 hover:text-rose-600" aria-label={`Retirer ${r.nom}`}><Trash2 className="h-4 w-4" /></button>

@@ -25,6 +25,7 @@ export default function PlanningStarsPublicPage() {
   const [commentaire, setCommentaire] = useState('');
   const [moments, setMoments] = useState([]);
   const [badge, setBadge] = useState('');
+  const [reponsesQ, setReponsesQ] = useState({});
   const [envoi, setEnvoi] = useState(false);
   const [fini, setFini] = useState(null);
   const [message, setMessage] = useState('');
@@ -39,7 +40,7 @@ export default function PlanningStarsPublicPage() {
   const d = useMemo(() => p?.departements.find((x) => x.nom === dept), [p, dept]);
   const depts = useMemo(() => (p?.departements || []).filter((x) => sansAccent(x.nom).includes(sansAccent(rechercheDept))), [p, rechercheDept]);
 
-  const recommencer = () => { setFini(null); setDept(''); setStarId(''); setManuel(false); setNom(''); setRole(''); setCommentaire(''); setMoments([]); setBadge(''); setMessage(''); };
+  const recommencer = () => { setFini(null); setDept(''); setStarId(''); setManuel(false); setNom(''); setRole(''); setCommentaire(''); setMoments([]); setBadge(''); setReponsesQ({}); setMessage(''); };
   const choisirDept = (n) => { setDept(n); setStarId(''); setManuel(false); setNom(''); setMessage(''); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   const envoyer = async (e) => {
@@ -48,11 +49,13 @@ export default function PlanningStarsPublicPage() {
     if (!starId && !nom.trim()) { setMessage('Choisissez votre nom ou écrivez-le.'); return; }
     if (p.moments?.length && !moments.length) { setMessage('Choisissez au moins un moment.'); return; }
     if (p.question_badge !== false && !badge) { setMessage('Dites-nous si vous avez votre badge de service.'); return; }
+    const manque = (p.questions || []).find((q) => q.obligatoire && !(reponsesQ[q.id] || '').trim());
+    if (manque) { setMessage(`Répondez à la question : « ${manque.texte} »`); return; }
     setEnvoi(true);
     try {
       const r = await fetch(`${API}/${encodeURIComponent(jeton)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...enteteEglise() },
-        body: JSON.stringify({ departement: dept, star_id: starId || null, nom: starId ? '' : nom.trim(), role, commentaire, moments, badge }),
+        body: JSON.stringify({ departement: dept, star_id: starId || null, nom: starId ? '' : nom.trim(), role, commentaire, moments, badge, questions: reponsesQ }),
       });
       const res = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(res.detail || 'Envoi impossible.');
@@ -206,6 +209,26 @@ export default function PlanningStarsPublicPage() {
               </div>
             </div>
           )}
+          {(p.questions || []).map((q) => {
+            const v = reponsesQ[q.id] || '';
+            const fixer = (x) => setReponsesQ((r) => ({ ...r, [q.id]: x }));
+            const titre = <span className="mb-1.5 block text-sm font-semibold text-slate-800">{q.texte}{!q.obligatoire && <span className="font-normal text-slate-500"> (facultatif)</span>}</span>;
+            if (q.type === 'texte') {
+              return <label key={q.id} className="block sm:col-span-2">{titre}<input className={champ} value={v} onChange={(e) => fixer(e.target.value)} data-testid={`planning-q-${q.id}`} /></label>;
+            }
+            const options = q.type === 'oui_non' ? [['oui', 'Oui'], ['non', 'Non']] : q.options.map((o) => [o, o]);
+            return (
+              <div key={q.id} className="sm:col-span-2" role="radiogroup" aria-label={q.texte}>
+                {titre}
+                <div className="flex flex-wrap gap-2">
+                  {options.map(([val, t]) => (
+                    <button key={val} type="button" role="radio" aria-checked={v === val} onClick={() => fixer(v === val && !q.obligatoire ? '' : val)}
+                      className={`min-h-11 min-w-[4.5rem] rounded-xl border px-4 py-2 text-sm font-semibold ${v === val ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{t}</button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
           <label className="block sm:col-span-2">
             <span className="mb-1.5 block text-sm font-semibold text-slate-800">Commentaire <span className="font-normal text-slate-500">(facultatif)</span></span>
             <textarea className={`${champ} h-24 py-3`} placeholder="Disponibilités, contraintes, remarques…" value={commentaire} onChange={(e) => setCommentaire(e.target.value)} />

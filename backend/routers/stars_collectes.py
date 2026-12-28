@@ -36,6 +36,50 @@ def _liste(l: Optional[List[str]], n: int = 40) -> List[str]:
     return list(dict.fromkeys(_propre(x, 80) for x in (l or []) if x and _propre(x, 80)))[:n]
 
 
+TYPES_QUESTION = {"oui_non", "choix", "texte"}
+
+
+class Question(BaseModel):
+    id: Optional[str] = None
+    texte: str = ""
+    type: str = "oui_non"          # « oui_non », « choix » (liste) ou « texte » (réponse libre)
+    options: List[str] = Field(default_factory=list)
+    obligatoire: bool = False
+
+
+def _questions(qs: Optional[List[Question]]) -> List[dict]:
+    """Questions personnalisées d'un lien, nettoyées (10 au plus)."""
+    sortie = []
+    for q in (qs or [])[:10]:
+        texte = _propre(q.texte, 200)
+        if not texte:
+            continue
+        type_ = q.type if q.type in TYPES_QUESTION else "oui_non"
+        options = list(dict.fromkeys(_propre(o, 60) for o in q.options if _propre(o, 60)))[:20] if type_ == "choix" else []
+        if type_ == "choix" and len(options) < 2:
+            raise HTTPException(status_code=400, detail=f"La question « {texte} » doit proposer au moins deux choix.")
+        qid = q.id if q.id and len(q.id) <= 40 and q.id.replace("-", "").isalnum() else uuid.uuid4().hex[:10]
+        sortie.append({"id": qid, "texte": texte, "type": type_, "options": options, "obligatoire": bool(q.obligatoire)})
+    return sortie
+
+
+def _valeurs_questions(c: dict, valeurs: Optional[dict], verifier: bool) -> dict:
+    """Garde les réponses valides aux questions du lien ; « verifier » impose les questions obligatoires."""
+    propres = {}
+    for q in c.get("questions") or []:
+        v = (valeurs or {}).get(q["id"])
+        v = _propre(v if isinstance(v, str) else "", 300)
+        if q["type"] == "oui_non" and v not in ("oui", "non"):
+            v = ""
+        if q["type"] == "choix" and v not in q["options"]:
+            v = ""
+        if v:
+            propres[q["id"]] = v
+        elif verifier and q.get("obligatoire"):
+            raise HTTPException(status_code=400, detail=f"Répondez à la question : « {q['texte']} »")
+    return propres
+
+
 async def _departements_ville(ville: str) -> List[str]:
     """Départements connus pour la ville (base, STARS recensées, départements ajoutés)."""
     stars = await db.stars.find({"ville": ville}, {"_id": 0, "departements": 1}).to_list(None)
@@ -66,6 +110,7 @@ class NouvelleCollecte(BaseModel):
     planning_service: bool = True   # les inscriptions vont dans le planning de service à cette date
     planning_public: bool = True    # bouton « Voir le planning » sur le lien
     question_badge: bool = True     # question « Avez-vous votre badge de service ? »
+    questions: List[Question] = Field(default_factory=list)   # questions personnalisées
     titre: str
     description: str = ""
     date: Optional[str] = None
@@ -79,6 +124,7 @@ class MajCollecte(BaseModel):
     planning_service: Optional[bool] = None
     planning_public: Optional[bool] = None
     question_badge: Optional[bool] = None
+    questions: Optional[List[Question]] = None
     titre: Optional[str] = None
     description: Optional[str] = None
     date: Optional[str] = None
@@ -120,7 +166,7 @@ async def creer(data: NouvelleCollecte, user: dict = Depends(get_current_user)):
     doc = {
         "id": uuid.uuid4().hex, "jeton": secrets.token_urlsafe(9), "ville": v, "titre": titre, "type": type_,
         "planning_service": bool(data.planning_service), "planning_public": bool(data.planning_public),
-        "question_badge": bool(data.question_badge),
+        "question_badge": bool(data.question_badge), "questions": _questions(data.questions),
         "description": _propre(data.description, 600), "date": _date(data.date) if data.date else "",
         "departements": _liste(data.departements, 80), "moments": moments, "roles": _liste(data.roles, 60),
         "actif": True, "cree_le": _maintenant(), "cree_par": _auteur(user),
@@ -149,6 +195,8 @@ async def modifier(cid: str, data: MajCollecte, user: dict = Depends(get_current
         maj["actif"] = bool(data.actif)
     if data.type is not None:
         maj["type"] = "dimanche" if data.type == "dimanche" else "evenement"
+    if data.questions is not None:
+        maj["questions"] = _questions(data.questions)
     for k in ("planning_service", "planning_public", "question_badge"):
         if getattr(data, k) is not None:
             maj[k] = bool(getattr(data, k))
@@ -187,6 +235,7 @@ class Reponse(BaseModel):
     commentaire: str = ""
     moments: List[str] = Field(default_factory=list)
     badge: str = ""   # « oui » / « non » : a son badge de service ce jour-là
+    questions: dict = Field(default_factory=dict)   # réponses aux questions personnalisées {id: réponse}
 
 
 def _cle_nom(t: str) -> str:
@@ -218,7 +267,7 @@ async def _star_depuis_nom(ville: str, nom: str, dept: str, auteur: str):
     return sid, nom
 
 
-async def _enregistrer(c: dict, r: Reponse, auteur: str, rid: Optional[str] = None) -> dict:
+async def _enregistrer(c: dict, r: Reponse, auteur: str, rid: Optional[str] = None, verifier: bool = False) -> dict:
     dept = _propre(r.departement, 80)
     if not dept:
         raise HTTPException(status_code=400, detail="Choisissez votre département.")
@@ -237,7 +286,8 @@ async def _enregistrer(c: dict, r: Reponse, auteur: str, rid: Optional[str] = No
     moments = [m for m in _liste(r.moments) if not c.get("moments") or m in c["moments"]]
     doc = {"collecte_id": c["id"], "departement": dept, "star_id": star_id, "nom": nom,
            "role": _propre(r.role, 80), "commentaire": _propre(r.commentaire, 500), "moments": moments,
-           "badge": r.badge if r.badge in ("oui", "non") else ""}
+           "badge": r.badge if r.badge in ("oui", "non") else "",
+           "questions": _valeurs_questions(c, r.questions, verifier)}
     # Une même personne n'apparaît qu'une fois par département : la nouvelle réponse remplace l'ancienne
     existant = None
     if rid:
@@ -362,7 +412,7 @@ async def lire_public(jeton: str):
         "titre": c["titre"], "description": c.get("description", ""), "date": c.get("date", ""), "ville": c["ville"],
         "actif": c.get("actif", True), "moments": c.get("moments", []), "roles": c.get("roles", []),
         "type": c.get("type", "evenement"), "planning_public": c.get("planning_public", True),
-        "question_badge": c.get("question_badge", True),
+        "question_badge": c.get("question_badge", True), "questions": c.get("questions") or [],
         "departements": [{"nom": d, "membres": membres.get(d, []), "inscrits": inscrits.get(d, [])} for d in depts],
     }
 
@@ -376,6 +426,6 @@ async def repondre_public(jeton: str, r: Reponse):
         raise HTTPException(status_code=429, detail="Ce planning est complet.")
     if c.get("question_badge", True) and r.badge not in ("oui", "non"):
         raise HTTPException(status_code=400, detail="Dites-nous si vous avez votre badge de service.")
-    doc = await _enregistrer(c, r, "lien public")
+    doc = await _enregistrer(c, r, "lien public", verifier=True)
     await synchroniser(c, c)
     return {"ok": True, "mise_a_jour": doc["mise_a_jour"], "nom": doc["nom"], "departement": doc["departement"]}
