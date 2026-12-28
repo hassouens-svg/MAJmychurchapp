@@ -162,6 +162,7 @@ export default function PlanningStarsPublicPage() {
           {(manuel || !d?.membres.length) ? (
             <div className="mt-3">
               <input className={champ} placeholder="Prénom et nom" value={nom} onChange={(e) => setNom(e.target.value)} autoFocus={manuel} data-testid="planning-nom" />
+              <p className="mt-1.5 text-xs text-slate-500">Vous serez ajouté(e) à la liste des STARS de votre département.</p>
               {!!d?.membres.length && <button type="button" onClick={() => { setManuel(false); setNom(''); }} className="mt-2 text-sm text-indigo-700 hover:underline">Revenir à la liste</button>}
             </div>
           ) : (

@@ -181,6 +181,35 @@ class Reponse(BaseModel):
     moments: List[str] = Field(default_factory=list)
 
 
+def _cle_nom(t: str) -> str:
+    import unicodedata
+    t = unicodedata.normalize("NFKD", t or "").encode("ascii", "ignore").decode().lower()
+    return " ".join(sorted(t.replace("-", " ").split()))
+
+
+async def _star_depuis_nom(ville: str, nom: str, dept: str, auteur: str):
+    """
+    Un nom écrit à la main rejoint la base des STARS de la ville :
+    - s'il correspond à une STAR existante (même prénom et nom, dans n'importe quel ordre), on la reprend
+      et on lui ajoute le département s'il manque ;
+    - sinon une nouvelle fiche STAR est créée (active, anniversaire à compléter).
+    """
+    cle = _cle_nom(nom)
+    for s in await db.stars.find({"ville": ville}, {"_id": 0, "id": 1, "prenom": 1, "nom": 1, "departements": 1}).to_list(None):
+        complet = f"{(s.get('prenom') or '').strip()} {(s.get('nom') or '').strip()}".strip()
+        if cle and _cle_nom(complet) == cle:
+            if dept not in (s.get("departements") or []):
+                await db.stars.update_one({"id": s["id"]}, {"$set": {"departements": (s.get("departements") or []) + [dept]}})
+            return s["id"], complet or nom
+    mots = nom.split()
+    prenom, nom_famille = (mots[0], " ".join(mots[1:])) if len(mots) > 1 else (nom, "")
+    sid = str(uuid.uuid4())
+    await db.stars.insert_one({"id": sid, "prenom": prenom, "nom": nom_famille, "jour_naissance": None, "mois_naissance": None,
+                               "departements": [dept], "ville": ville, "statut": "actif", "created_at": _maintenant(),
+                               "source": "planning_lien", "cree_par": auteur})
+    return sid, nom
+
+
 async def _enregistrer(c: dict, r: Reponse, auteur: str, rid: Optional[str] = None) -> dict:
     dept = _propre(r.departement, 80)
     if not dept:
@@ -195,6 +224,8 @@ async def _enregistrer(c: dict, r: Reponse, auteur: str, rid: Optional[str] = No
             nom = f"{(s.get('prenom') or '').strip()} {(s.get('nom') or '').strip()}".strip() or nom
     if not nom:
         raise HTTPException(status_code=400, detail="Indiquez votre nom.")
+    if not star_id:
+        star_id, nom = await _star_depuis_nom(c["ville"], nom, dept, auteur)
     moments = [m for m in _liste(r.moments) if not c.get("moments") or m in c["moments"]]
     doc = {"collecte_id": c["id"], "departement": dept, "star_id": star_id, "nom": nom,
            "role": _propre(r.role, 80), "commentaire": _propre(r.commentaire, 500), "moments": moments}

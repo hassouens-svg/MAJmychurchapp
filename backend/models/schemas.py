@@ -631,8 +631,8 @@ class PlanningActivite(BaseModel):
 class StarCreate(BaseModel):
     prenom: str
     nom: str
-    jour_naissance: int  # 1-31
-    mois_naissance: int  # 1-12
+    jour_naissance: Optional[int] = None  # 1-31, facultatif
+    mois_naissance: Optional[int] = None  # 1-12, facultatif
     departements: List[str]  # Liste des départements (peut être multiple)
     ville: Optional[str] = None
 
@@ -642,8 +642,8 @@ class Star(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     prenom: str
     nom: str
-    jour_naissance: int
-    mois_naissance: int
+    jour_naissance: Optional[int] = None
+    mois_naissance: Optional[int] = None
     departements: List[str]
     ville: str
     statut: str = "actif"  # actif ou non_actif

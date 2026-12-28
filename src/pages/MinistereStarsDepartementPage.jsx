@@ -46,7 +46,7 @@ const MinistereStarsDepartementPage = () => {
     nom: '',
     jour_naissance: '',
     mois_naissance: '',
-    ville: ''
+    ville: publicVille || user?.city || ''
   });
   const [loading, setLoading] = useState(true);
   
@@ -229,13 +229,13 @@ const MinistereStarsDepartementPage = () => {
 
   const handleAddStar = async (e) => {
     e.preventDefault();
-    if (!newStar.prenom || !newStar.nom || !newStar.jour_naissance || !newStar.mois_naissance || !newStar.ville) {
-      toast.error('Veuillez remplir tous les champs');
+    if (!newStar.prenom || !newStar.ville) {
+      toast.error('Indiquez au moins le prénom et la ville');
       return;
     }
-    const jour = parseInt(newStar.jour_naissance);
-    const moisVal = parseInt(newStar.mois_naissance);
-    if (jour < 1 || jour > 31) {
+    const jour = newStar.jour_naissance ? parseInt(newStar.jour_naissance) : null;
+    const moisVal = newStar.mois_naissance ? parseInt(newStar.mois_naissance) : null;
+    if (jour !== null && (jour < 1 || jour > 31)) {
       toast.error('Jour invalide (1-31)');
       return;
     }
@@ -262,7 +262,7 @@ const MinistereStarsDepartementPage = () => {
       if (!response.ok) throw new Error('Erreur');
       toast.success('⭐ Star ajoutée avec succès !');
       setShowAddDialog(false);
-      setNewStar({ prenom: '', nom: '', jour_naissance: '', mois_naissance: '', ville: '' });
+      setNewStar({ prenom: '', nom: '', jour_naissance: '', mois_naissance: '', ville: newStar.ville });
       loadStars();
     } catch (error) {
       toast.error('Erreur lors de l\'ajout');
@@ -773,7 +773,7 @@ const MinistereStarsDepartementPage = () => {
                         <td className="py-3 px-4 font-medium">{star.prenom}</td>
                         <td className="py-3 px-4">{star.nom}</td>
                         <td className="text-center py-3 px-4">
-                          {String(star.jour_naissance).padStart(2, '0')}/{String(star.mois_naissance).padStart(2, '0')}
+                          {star.jour_naissance && star.mois_naissance ? `${String(star.jour_naissance).padStart(2, '0')}/${String(star.mois_naissance).padStart(2, '0')}` : <span className="text-slate-400">—</span>}
                         </td>
                         <td className="py-3 px-4">
                           <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded">
@@ -830,17 +830,17 @@ const MinistereStarsDepartementPage = () => {
                   <Input value={newStar.prenom} onChange={(e) => setNewStar({...newStar, prenom: e.target.value})} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Nom *</Label>
+                  <Label>Nom</Label>
                   <Input value={newStar.nom} onChange={(e) => setNewStar({...newStar, nom: e.target.value})} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Jour *</Label>
+                  <Label>Jour de naissance <span className="font-normal text-slate-400">(facultatif)</span></Label>
                   <Input type="number" min="1" max="31" value={newStar.jour_naissance} onChange={(e) => setNewStar({...newStar, jour_naissance: e.target.value})} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Mois *</Label>
+                  <Label>Mois <span className="font-normal text-slate-400">(facultatif)</span></Label>
                   <select value={newStar.mois_naissance} onChange={(e) => setNewStar({...newStar, mois_naissance: e.target.value})} className="w-full px-3 py-2 border rounded-md">
                     <option value="">...</option>
                     {mois.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
