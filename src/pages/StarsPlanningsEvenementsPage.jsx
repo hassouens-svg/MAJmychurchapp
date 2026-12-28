@@ -182,6 +182,43 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
 }
 
 /** Planning complet d'un événement : par département (liste) ou en grille département × moment. */
+function ConflitAValider({ r, reps, onDecider }) {
+  const star = (r.conflits || []).find((k) => k.type === 'star_existante');
+  const doublon = (r.conflits || []).find((k) => k.type === 'doublon');
+  const [choix, setChoix] = useState({ star: '', doublon: '' });
+  const autres = reps.filter((x) => (doublon?.avec || []).includes(x.id));
+  const pret = (!star || choix.star) && (!doublon || choix.doublon);
+  const Choix = ({ k, options }) => (
+    <div className="mt-2 flex flex-wrap gap-2">
+      {options.map(([v, t]) => (
+        <button key={v} type="button" onClick={() => setChoix((c) => ({ ...c, [k]: v }))} aria-pressed={choix[k] === v}
+          className={`rounded-md border px-3 py-1.5 text-sm font-medium ${choix[k] === v ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{t}</button>
+      ))}
+    </div>
+  );
+  return (
+    <li className="rounded-lg border border-rose-200 bg-white p-4" data-testid="conflit">
+      <p className="font-semibold text-slate-900">{r.nom} <span className="font-normal text-slate-500">· {r.departement}{(r.moments || []).length ? ` · ${r.moments.join(', ')}` : ''}{r.role ? ` · ${r.role}` : ''}</span></p>
+      {star && (
+        <div className="mt-3">
+          <p className="text-sm text-slate-700">Une STAR <b>{star.star_nom}</b> existe déjà{star.star_departements?.length ? ` (${star.star_departements.join(', ')})` : ''}. Est-ce la même personne ?</p>
+          <Choix k="star" options={[['meme', 'Oui, même personne'], ['nouvelle', 'Non, créer une nouvelle STAR']]} />
+        </div>
+      )}
+      {doublon && (
+        <div className="mt-3">
+          <p className="text-sm text-slate-700">Déjà inscrit(e) : {autres.length ? autres.map((x) => `${x.departement}${(x.moments || []).length ? ` (${x.moments.join(', ')})` : ''}`).join(' ; ') : 'inscription précédente'}.</p>
+          <Choix k="doublon" options={[['garder', 'Garder les deux'], ['remplacer', 'Garder seulement la nouvelle']]} />
+        </div>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2 border-t pt-3">
+        <button type="button" disabled={!pret} onClick={() => onDecider(r, { action: 'valider', ...choix })} className="h-9 rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-40" data-testid="conflit-valider">Valider</button>
+        <button type="button" onClick={() => onDecider(r, { action: 'refuser' })} className="h-9 rounded-md border border-slate-200 px-4 text-sm font-medium text-rose-600 hover:bg-rose-50" data-testid="conflit-refuser">Refuser cette inscription</button>
+      </div>
+    </li>
+  );
+}
+
 function VueGenerale({ collecte, onRetour, onModifier }) {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
@@ -190,7 +227,8 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
   const charger = useCallback(() => starsApi(`/collectes/${collecte.id}/reponses`).then(setData).catch((e) => toast.error(e.message)), [collecte.id]);
   useEffect(() => { charger(); }, [charger]);
 
-  const reps = data?.reponses || [];
+  const toutes = data?.reponses || [];
+  const reps = toutes.filter((r) => r.statut !== 'a_valider');
   const c = data?.collecte || collecte;
   const parDept = useMemo(() => {
     const m = {};
@@ -238,6 +276,14 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
     return { q, vals, comptes };
   });
   const valeurQ = (r, q) => { const v = r.questions?.[q.id] || ''; return q.type === 'oui_non' ? ({ oui: 'Oui', non: 'Non' }[v] || '') : v; };
+  const enConflit = toutes.filter((r) => r.statut === 'a_valider');
+  const decider = async (r, corps) => {
+    if (corps.action === 'refuser' && !window.confirm(`Refuser l'inscription de ${r.nom} (${r.departement}) ?`)) return;
+    try {
+      await starsApi(`/collectes/${c.id}/reponses/${r.id}/decider`, { method: 'POST', body: corps });
+      toast.success(corps.action === 'refuser' ? 'Inscription refusée.' : 'Inscription validée.'); charger();
+    } catch (e) { toast.error(e.message); }
+  };
   const sansBadge = reps.filter((r) => r.badge === 'non').sort((a, b) => a.departement.localeCompare(b.departement, 'fr') || a.nom.localeCompare(b.nom, 'fr'));
   const pdfBadges = () => {
     const doc = new jsPDF();
@@ -299,6 +345,14 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
         </div>
       )}
 
+      {data && !!enConflit.length && (
+        <section className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4" data-testid="conflits">
+          <p className="font-semibold text-rose-900">{enConflit.length} inscription{enConflit.length > 1 ? 's' : ''} à décider</p>
+          <p className="text-sm text-rose-800">Elles n&apos;apparaissent pas dans le planning tant que vous ne les avez pas validées.</p>
+          <ul className="mt-3 space-y-3">{enConflit.map((r) => <ConflitAValider key={r.id} r={r} reps={toutes} onDecider={decider} />)}</ul>
+        </section>
+      )}
+
       {data && !!questions.length && (
         <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="resume-questions">
           {resume.map(({ q, vals, comptes }) => (
@@ -350,7 +404,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
                   {l.map((r) => (
                     <li key={r.id} className="group flex items-start gap-2 px-4 py-2.5 text-sm">
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium text-slate-900">{r.nom}{r.badge === 'non' && <span className="ml-1.5 rounded bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-800">sans badge</span>}{r.badge === 'oui' && <span className="ml-1.5 rounded bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700">badge</span>}</p>
+                        <p className="font-medium text-slate-900">{r.nom}{r.statut === 'a_valider' && <span className="ml-1.5 rounded bg-rose-100 px-1.5 text-[11px] font-semibold text-rose-700">à décider</span>}{r.badge === 'non' && <span className="ml-1.5 rounded bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-800">sans badge</span>}{r.badge === 'oui' && <span className="ml-1.5 rounded bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700">badge</span>}</p>
                         <p className="text-slate-600">{[r.role, (r.moments || []).join(', ')].filter(Boolean).join(' · ') || <span className="text-slate-400">Rôle non précisé</span>}</p>
                         {questions.some((q) => r.questions?.[q.id]) && (
                           <p className="mt-0.5 text-xs text-slate-600">{questions.filter((q) => r.questions?.[q.id]).map((q) => `${q.texte.replace(/[\s?:]+$/, "")} : ${valeurQ(r, q)}`).join(' · ')}</p>
@@ -509,6 +563,7 @@ export default function StarsPlanningsEvenementsPage() {
                 </div>
                 <p className="mt-2 text-xs font-medium text-slate-500">{c.type === 'dimanche' ? 'Dimanche (cultes)' : 'Événement spécial'}{c.planning_service !== false && c.date ? ' · relié au planning de service' : ''}</p>
                 <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-700"><Users className="h-4 w-4 text-indigo-500" /><b>{c.inscriptions}</b> inscrit{c.inscriptions > 1 ? 's' : ''} · {c.departements?.length ? `${c.departements.length} département${c.departements.length > 1 ? 's' : ''}` : 'tous les départements'}</p>
+                {c.conflits > 0 && <p className="mt-1 text-sm font-semibold text-rose-700">{c.conflits} inscription{c.conflits > 1 ? 's' : ''} à décider</p>}
                 {c.question_badge !== false && c.sans_badge > 0 && <p className="mt-1 text-sm font-medium text-amber-700">{c.sans_badge} badge{c.sans_badge > 1 ? 's' : ''} à préparer</p>}
                 <div className="mt-3 flex items-center gap-2 rounded-md bg-slate-50 px-2 py-1.5"><Link2 className="h-4 w-4 shrink-0 text-slate-400" /><span className="truncate text-xs text-slate-600">{lien(c)}</span></div>
                 <div className="mt-4 flex flex-wrap gap-2">

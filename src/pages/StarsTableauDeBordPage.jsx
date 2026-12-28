@@ -189,6 +189,7 @@ export default function StarsTableauDeBordPage() {
                           <button type="button" onClick={() => navigate(`/ministere-stars/plannings-evenements${q}&planning=${c.id}`)} className="flex w-full items-center gap-3 py-2.5 text-left">
                             <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: col.fort }} />
                             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-slate-900">{c.titre}</span><span className="block text-xs text-slate-500">{c.date ? dateLongue(c.date) : 'Sans date'}</span></span>
+                            {c.conflits > 0 && <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-700" title="Inscriptions à décider">{c.conflits} à décider</span>}
                             <span className="text-sm tabular-nums text-slate-700">{c.inscriptions}</span>
                           </button>
                         </li>

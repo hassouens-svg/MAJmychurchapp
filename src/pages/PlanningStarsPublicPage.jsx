@@ -26,6 +26,7 @@ export default function PlanningStarsPublicPage() {
   const [moments, setMoments] = useState([]);
   const [badge, setBadge] = useState('');
   const [reponsesQ, setReponsesQ] = useState({});
+  const [deja, setDeja] = useState(null); // inscriptions existantes quand la personne est déjà inscrite
   const [envoi, setEnvoi] = useState(false);
   const [fini, setFini] = useState(null);
   const [message, setMessage] = useState('');
@@ -40,12 +41,13 @@ export default function PlanningStarsPublicPage() {
   const d = useMemo(() => p?.departements.find((x) => x.nom === dept), [p, dept]);
   const depts = useMemo(() => (p?.departements || []).filter((x) => sansAccent(x.nom).includes(sansAccent(rechercheDept))), [p, rechercheDept]);
 
-  const recommencer = () => { setFini(null); setDept(''); setStarId(''); setManuel(false); setNom(''); setRole(''); setCommentaire(''); setMoments([]); setBadge(''); setReponsesQ({}); setMessage(''); };
+  const recommencer = () => { setFini(null); setDept(''); setStarId(''); setManuel(false); setNom(''); setRole(''); setCommentaire(''); setMoments([]); setBadge(''); setReponsesQ({}); setDeja(null); setMessage(''); };
   const choisirDept = (n) => { setDept(n); setStarId(''); setManuel(false); setNom(''); setMessage(''); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
-  const envoyer = async (e) => {
-    e.preventDefault();
+  const envoyer = async (e, confirmer = false) => {
+    e?.preventDefault();
     setMessage('');
+    if (!confirmer) setDeja(null);
     if (!starId && !nom.trim()) { setMessage('Choisissez votre nom ou écrivez-le.'); return; }
     if (p.moments?.length && !moments.length) { setMessage('Choisissez au moins un moment.'); return; }
     if (p.question_badge !== false && !badge) { setMessage('Dites-nous si vous avez votre badge de service.'); return; }
@@ -55,10 +57,12 @@ export default function PlanningStarsPublicPage() {
     try {
       const r = await fetch(`${API}/${encodeURIComponent(jeton)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...enteteEglise() },
-        body: JSON.stringify({ departement: dept, star_id: starId || null, nom: starId ? '' : nom.trim(), role, commentaire, moments, badge, questions: reponsesQ }),
+        body: JSON.stringify({ departement: dept, star_id: starId || null, nom: starId ? '' : nom.trim(), role, commentaire, moments, badge, questions: reponsesQ, confirmer }),
       });
       const res = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(res.detail || 'Envoi impossible.');
+      if (r.status === 409 && res.detail?.code === 'deja_inscrit') { setDeja(res.detail.inscriptions || []); return; }
+      if (!r.ok) throw new Error(typeof res.detail === 'string' ? res.detail : 'Envoi impossible.');
+      setDeja(null);
       setFini(res);
       charger();
     } catch (err) { setMessage(err.message); } finally { setEnvoi(false); }
@@ -99,6 +103,7 @@ export default function PlanningStarsPublicPage() {
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600"><Check className="h-8 w-8" /></span>
           <p className="mt-4 text-xl font-bold text-slate-900">Merci {fini.nom.split(' ')[0]} !</p>
           <p className="mt-1 text-slate-600">{fini.mise_a_jour ? 'Votre inscription a été mise à jour' : 'Vous êtes inscrit'} au département <b>{fini.departement}</b>.</p>
+          {fini.a_valider && <p className="mx-auto mt-3 max-w-sm rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">Votre responsable va vérifier et valider cette inscription.</p>}
           <button type="button" onClick={recommencer} className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl border border-slate-200 px-5 font-medium text-slate-700 hover:bg-slate-50">
             <UserPlus className="h-4 w-4" />Inscrire une autre personne
           </button>
@@ -236,6 +241,19 @@ export default function PlanningStarsPublicPage() {
         </div>
 
         {message && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700" role="alert">{message}</p>}
+        {deja && (
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4" role="alertdialog" aria-labelledby="deja-titre" data-testid="planning-deja">
+            <p id="deja-titre" className="font-semibold text-amber-900">Vous êtes déjà inscrit(e) sur ce planning</p>
+            <ul className="mt-2 space-y-1 text-sm text-amber-900">
+              {deja.map((x, k) => <li key={k}>• <b>{x.departement}</b>{(x.moments || []).length ? ` · ${x.moments.join(', ')}` : ''}{x.role ? ` · ${x.role}` : ''}</li>)}
+            </ul>
+            <p className="mt-2 text-sm text-amber-800">Voulez-vous vous inscrire encore ? Votre responsable validera.</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setDeja(null)} className="h-11 rounded-xl border border-amber-300 bg-white text-sm font-semibold text-amber-900">Non, annuler</button>
+              <button type="button" disabled={envoi} onClick={() => envoyer(null, true)} className="h-11 rounded-xl bg-amber-600 text-sm font-semibold text-white disabled:opacity-60" data-testid="planning-deja-confirmer">Oui, m&apos;inscrire encore</button>
+            </div>
+          </div>
+        )}
         <button type="submit" disabled={envoi} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60" data-testid="planning-envoyer">
           {envoi ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />}Valider mon inscription
         </button>

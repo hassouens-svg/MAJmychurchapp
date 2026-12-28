@@ -139,15 +139,18 @@ async def lister(ville: Optional[str] = None, user: dict = Depends(get_current_u
     v = _ville(user, ville)
     collectes = await db.stars_collectes.find({"ville": v}, {"_id": 0}).to_list(None)
     reps = await db.stars_collecte_reponses.find({"collecte_id": {"$in": [c["id"] for c in collectes]}},
-                                                 {"_id": 0, "collecte_id": 1, "badge": 1}).to_list(None) if collectes else []
-    nb, sans = {}, {}
+                                                 {"_id": 0, "collecte_id": 1, "badge": 1, "statut": 1}).to_list(None) if collectes else []
+    nb, sans, conf = {}, {}, {}
     for r in reps:
+        if r.get("statut") == "a_valider":
+            conf[r["collecte_id"]] = conf.get(r["collecte_id"], 0) + 1
         nb[r["collecte_id"]] = nb.get(r["collecte_id"], 0) + 1
         if r.get("badge") == "non":
             sans[r["collecte_id"]] = sans.get(r["collecte_id"], 0) + 1
     for c in collectes:
         c["inscriptions"] = nb.get(c["id"], 0)
         c["sans_badge"] = sans.get(c["id"], 0)
+        c["conflits"] = conf.get(c["id"], 0)
         c.setdefault("question_badge", True)
     return {"ville": v, "collectes": sorted(collectes, key=lambda c: c.get("cree_le", ""), reverse=True),
             "departements": await _departements_ville(v)}
@@ -236,6 +239,7 @@ class Reponse(BaseModel):
     moments: List[str] = Field(default_factory=list)
     badge: str = ""   # « oui » / « non » : a son badge de service ce jour-là
     questions: dict = Field(default_factory=dict)   # réponses aux questions personnalisées {id: réponse}
+    confirmer: bool = False   # la personne confirme vouloir s'inscrire une nouvelle fois
 
 
 def _cle_nom(t: str) -> str:
@@ -244,30 +248,61 @@ def _cle_nom(t: str) -> str:
     return " ".join(sorted(t.replace("-", " ").split()))
 
 
-async def _star_depuis_nom(ville: str, nom: str, dept: str, auteur: str):
-    """
-    Un nom écrit à la main rejoint la base des STARS de la ville :
-    - s'il correspond à une STAR existante (même prénom et nom, dans n'importe quel ordre), on la reprend
-      et on lui ajoute le département s'il manque ;
-    - sinon une nouvelle fiche STAR est créée (active, anniversaire à compléter).
-    """
+async def _star_meme_nom(ville: str, nom: str) -> Optional[dict]:
+    """STAR de la ville qui porte ce nom (prénom et nom dans n'importe quel ordre, sans tenir compte des accents)."""
     cle = _cle_nom(nom)
+    if not cle:
+        return None
     for s in await db.stars.find({"ville": ville}, {"_id": 0, "id": 1, "prenom": 1, "nom": 1, "departements": 1}).to_list(None):
         complet = f"{(s.get('prenom') or '').strip()} {(s.get('nom') or '').strip()}".strip()
-        if cle and _cle_nom(complet) == cle:
-            if dept not in (s.get("departements") or []):
-                await db.stars.update_one({"id": s["id"]}, {"$set": {"departements": (s.get("departements") or []) + [dept]}})
-            return s["id"], complet or nom
+        if _cle_nom(complet) == cle:
+            return {**s, "complet": complet}
+    return None
+
+
+async def _ajouter_dept(star: dict, dept: str) -> None:
+    if dept not in (star.get("departements") or []):
+        await db.stars.update_one({"id": star["id"]}, {"$set": {"departements": (star.get("departements") or []) + [dept]}})
+
+
+async def _creer_star(ville: str, nom: str, dept: str, auteur: str) -> str:
     mots = nom.split()
     prenom, nom_famille = (mots[0], " ".join(mots[1:])) if len(mots) > 1 else (nom, "")
     sid = str(uuid.uuid4())
     await db.stars.insert_one({"id": sid, "prenom": prenom, "nom": nom_famille, "jour_naissance": None, "mois_naissance": None,
                                "departements": [dept], "ville": ville, "statut": "actif", "created_at": _maintenant(),
                                "source": "planning_lien", "cree_par": auteur})
-    return sid, nom
+    return sid
+
+
+async def _star_depuis_nom(ville: str, nom: str, dept: str, auteur: str):
+    """Ajout par un responsable : un nom connu reprend la fiche existante, sinon une fiche STAR est créée."""
+    s = await _star_meme_nom(ville, nom)
+    if s:
+        await _ajouter_dept(s, dept)
+        return s["id"], s["complet"] or nom
+    return await _creer_star(ville, nom, dept, auteur), nom
+
+
+async def _inscriptions_de(c: dict, star_id: Optional[str], nom: str, sauf: Optional[str] = None) -> List[dict]:
+    """Inscriptions déjà faites sur ce planning par la même personne (même STAR ou même nom)."""
+    cle = _cle_nom(nom)
+    sortie = []
+    for x in await db.stars_collecte_reponses.find({"collecte_id": c["id"]}, {"_id": 0}).to_list(None):
+        if x["id"] == sauf:
+            continue
+        if (star_id and (x.get("star_id") == star_id or any(k.get("star_id") == star_id for k in x.get("conflits") or []))) \
+                or (cle and _cle_nom(x.get("nom", "")) == cle):
+            sortie.append(x)
+    return sortie
 
 
 async def _enregistrer(c: dict, r: Reponse, auteur: str, rid: Optional[str] = None, verifier: bool = False) -> dict:
+    """
+    verifier=True (lien public) : une personne déjà inscrite sur ce planning est prévenue (409) ; si elle confirme,
+    sa nouvelle inscription attend la décision d'un responsable. Un nom écrit à la main qui correspond à une STAR
+    existante attend aussi la décision (même personne ou personne différente). Rien n'est fusionné tout seul.
+    """
     dept = _propre(r.departement, 80)
     if not dept:
         raise HTTPException(status_code=400, detail="Choisissez votre département.")
@@ -281,14 +316,34 @@ async def _enregistrer(c: dict, r: Reponse, auteur: str, rid: Optional[str] = No
             nom = f"{(s.get('prenom') or '').strip()} {(s.get('nom') or '').strip()}".strip() or nom
     if not nom:
         raise HTTPException(status_code=400, detail="Indiquez votre nom.")
-    if not star_id:
+    conflits = []
+    if not star_id and verifier and not rid:
+        meme = await _star_meme_nom(c["ville"], nom)
+        if meme:
+            conflits.append({"type": "star_existante", "star_id": meme["id"], "star_nom": meme["complet"],
+                             "star_departements": meme.get("departements") or []})
+        else:
+            star_id = await _creer_star(c["ville"], nom, dept, auteur)
+    elif not star_id:
         star_id, nom = await _star_depuis_nom(c["ville"], nom, dept, auteur)
+    if verifier and not rid:
+        deja = await _inscriptions_de(c, star_id or (conflits[0]["star_id"] if conflits else None), nom)
+        if deja and not r.confirmer:
+            raise HTTPException(status_code=409, detail={
+                "code": "deja_inscrit", "message": "Vous êtes déjà inscrit(e) sur ce planning.",
+                "inscriptions": [{"departement": x["departement"], "moments": x.get("moments", []), "role": x.get("role", "")} for x in deja]})
+        if deja:
+            conflits.append({"type": "doublon", "avec": [x["id"] for x in deja]})
     moments = [m for m in _liste(r.moments) if not c.get("moments") or m in c["moments"]]
     doc = {"collecte_id": c["id"], "departement": dept, "star_id": star_id, "nom": nom,
            "role": _propre(r.role, 80), "commentaire": _propre(r.commentaire, 500), "moments": moments,
            "badge": r.badge if r.badge in ("oui", "non") else "",
            "questions": _valeurs_questions(c, r.questions, verifier)}
-    # Une même personne n'apparaît qu'une fois par département : la nouvelle réponse remplace l'ancienne
+    if conflits:
+        doc.update(id=uuid.uuid4().hex, cree_le=_maintenant(), cree_par=auteur, statut="a_valider", conflits=conflits)
+        await db.stars_collecte_reponses.insert_one(dict(doc))
+        return {**doc, "mise_a_jour": False}
+    # Ajout par un responsable : une même personne n'apparaît qu'une fois par département (la réponse est mise à jour)
     existant = None
     if rid:
         existant = await db.stars_collecte_reponses.find_one({"id": rid, "collecte_id": c["id"]}, {"_id": 0})
@@ -320,6 +375,49 @@ async def modifier_reponse(cid: str, rid: str, r: Reponse, user: dict = Depends(
     doc = await _enregistrer(c, r, _auteur(user), rid)
     await synchroniser(c, c)
     return doc
+
+
+class Decision(BaseModel):
+    action: str = "valider"            # « valider » ou « refuser » (supprime cette inscription)
+    star: Optional[str] = None         # nom déjà connu : « meme » (même personne) ou « nouvelle » (créer une STAR)
+    doublon: Optional[str] = None      # déjà inscrit : « garder » (les deux) ou « remplacer » (retire les autres)
+
+
+@router.post("/stars/programme/collectes/{cid}/reponses/{rid}/decider")
+async def decider(cid: str, rid: str, d: Decision, user: dict = Depends(get_current_user)):
+    """Le responsable tranche une inscription en conflit."""
+    c = await _collecte(cid, user)
+    x = await db.stars_collecte_reponses.find_one({"id": rid, "collecte_id": c["id"]}, {"_id": 0})
+    if not x:
+        raise HTTPException(status_code=404, detail="Inscription introuvable.")
+    trace = {"collecte_id": c["id"], "reponse_id": rid, "nom": x.get("nom"), "le": _maintenant(), "par": _auteur(user), **d.model_dump()}
+    if d.action == "refuser":
+        await db.stars_collecte_reponses.delete_one({"id": rid})
+        await db.stars_collecte_decisions.insert_one({"id": uuid.uuid4().hex, **trace})
+        await synchroniser(c, c)
+        return {"ok": True, "supprime": True}
+    maj = {"statut": "valide", "conflits": [], "decide_le": _maintenant(), "decide_par": _auteur(user)}
+    for k in x.get("conflits") or []:
+        if k["type"] == "star_existante":
+            if d.star not in ("meme", "nouvelle"):
+                raise HTTPException(status_code=400, detail="Dites s'il s'agit de la même personne.")
+            if d.star == "meme":
+                s = await db.stars.find_one({"id": k["star_id"], "ville": c["ville"]}, {"_id": 0, "id": 1, "prenom": 1, "nom": 1, "departements": 1})
+                if not s:
+                    raise HTTPException(status_code=404, detail="Cette STAR n'existe plus.")
+                await _ajouter_dept(s, x["departement"])
+                maj.update(star_id=s["id"], nom=f"{(s.get('prenom') or '').strip()} {(s.get('nom') or '').strip()}".strip() or x["nom"])
+            else:
+                maj["star_id"] = await _creer_star(c["ville"], x["nom"], x["departement"], _auteur(user))
+        if k["type"] == "doublon":
+            if d.doublon not in ("garder", "remplacer"):
+                raise HTTPException(status_code=400, detail="Choisissez de garder les deux inscriptions ou de remplacer l'ancienne.")
+            if d.doublon == "remplacer":
+                await db.stars_collecte_reponses.delete_many({"collecte_id": c["id"], "id": {"$in": k.get("avec") or []}})
+    await db.stars_collecte_reponses.update_one({"id": rid}, {"$set": maj})
+    await db.stars_collecte_decisions.insert_one({"id": uuid.uuid4().hex, **trace})
+    await synchroniser(c, c)
+    return {"ok": True, "supprime": False}
 
 
 @router.delete("/stars/programme/collectes/{cid}/reponses/{rid}")
@@ -354,7 +452,8 @@ async def synchroniser(avant: dict, apres: Optional[dict]) -> None:
     if not apres or not apres.get("planning_service") or not apres.get("date"):
         return
     # 2. Reconstruire ses créneaux à la date du planning, département par département
-    reps = await db.stars_collecte_reponses.find({"collecte_id": cid}, {"_id": 0}).to_list(None)
+    reps = [x for x in await db.stars_collecte_reponses.find({"collecte_id": cid}, {"_id": 0}).to_list(None)
+            if x.get("statut") != "a_valider"]
     par_dept: dict = {}
     for r in reps:
         par_dept.setdefault(r["departement"], []).append(r)
@@ -404,7 +503,8 @@ async def lire_public(jeton: str):
                 membres[d].append({"id": s["id"], "nom": f"{(s.get('prenom') or '').strip()} {(s.get('nom') or '').strip()}".strip()})
     for d in membres:
         membres[d].sort(key=lambda x: x["nom"].lower())
-    reps = await db.stars_collecte_reponses.find({"collecte_id": c["id"]}, {"_id": 0, "departement": 1, "nom": 1, "role": 1, "moments": 1}).to_list(None)
+    reps = await db.stars_collecte_reponses.find({"collecte_id": c["id"], "statut": {"$ne": "a_valider"}},
+                                                 {"_id": 0, "departement": 1, "nom": 1, "role": 1, "moments": 1}).to_list(None)
     inscrits = {}
     for r in (reps if c.get("planning_public", True) else []):
         inscrits.setdefault(r["departement"], []).append({"nom": r["nom"], "role": r.get("role", ""), "moments": r.get("moments", [])})
@@ -428,4 +528,5 @@ async def repondre_public(jeton: str, r: Reponse):
         raise HTTPException(status_code=400, detail="Dites-nous si vous avez votre badge de service.")
     doc = await _enregistrer(c, r, "lien public", verifier=True)
     await synchroniser(c, c)
-    return {"ok": True, "mise_a_jour": doc["mise_a_jour"], "nom": doc["nom"], "departement": doc["departement"]}
+    return {"ok": True, "mise_a_jour": doc["mise_a_jour"], "nom": doc["nom"], "departement": doc["departement"],
+            "a_valider": doc.get("statut") == "a_valider"}
