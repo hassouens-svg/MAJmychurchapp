@@ -28,6 +28,8 @@ DEPARTEMENTS_BASE = [
     "Protocole", "Sécurité", "Communication", "Coordination", "Bergeries", "Formation", "Finance",
     "Ministère des femmes (bureau)", "Ministère des hommes (bureau)", "Impact santé", "Évènementiel/Restauration",
     "Modération",
+    "EJP-Prière - Intercession", "EJP-Coordination", "EJP-MLA", "EJP-Sono", "EJP-Modération", "EJP-COM", "EJP-Accueil",
+    "EJP-Communion Fraternelle",
 ]
 CULTES_DEFAUT = ["Culte 1", "Culte 2"]
 STATUTS = {"planifie", "fait", "pas_fait", "annule"}
@@ -143,6 +145,72 @@ async def retablir(nom: str, ville: Optional[str] = None, user: dict = Depends(g
     v = _ville(user, ville)
     await db.stars_departements_masques.delete_one({"id": f"{v}|{nom.strip()}"})
     return {"ok": True}
+
+
+class Renommage(BaseModel):
+    ville: Optional[str] = None
+    ancien: str
+    nouveau: str
+
+
+@router.post("/departements/renommer")
+async def renommer_departement(data: Renommage, user: dict = Depends(get_current_user)):
+    """
+    Renomme un département pour une ville : fiches des STARS, planning de service, réglages, agenda
+    et plannings d'événement de cette ville. L'ancien nom est retiré de la liste de la ville.
+    Chaque renommage est noté (collection « stars_renommages ») avec la liste des fiches modifiées.
+    """
+    v = _ville(user, data.ville)
+    ancien, nouveau = (data.ancien or "").strip(), " ".join((data.nouveau or "").split())[:80]
+    if not ancien or not nouveau:
+        raise HTTPException(status_code=400, detail="Indiquez le nouveau nom du département.")
+    if ancien == nouveau:
+        return {"ok": True, "stars": 0}
+    trace = {"stars": [], "services": [], "agendas": 0, "reponses": 0}
+
+    for s in await db.stars.find({"ville": v}, {"_id": 0, "id": 1, "departements": 1}).to_list(None):
+        depts = s.get("departements") or []
+        if ancien in depts:
+            neuf = list(dict.fromkeys(nouveau if d == ancien else d for d in depts))
+            await db.stars.update_one({"id": s["id"]}, {"$set": {"departements": neuf}})
+            trace["stars"].append(s["id"])
+
+    for svc in await db.stars_services.find({"ville": v, "departement": ancien}, {"_id": 0}).to_list(None):
+        nid = f"{v}|{nouveau}|{svc['date']}"
+        cible = await db.stars_services.find_one({"id": nid}, {"_id": 0})
+        creneaux = ((cible or {}).get("creneaux") or []) + (svc.get("creneaux") or [])
+        await db.stars_services.update_one({"id": nid}, {"$set": {**svc, "id": nid, "departement": nouveau, "creneaux": creneaux,
+                                                                   "updated_at": _maintenant()}}, upsert=True)
+        await db.stars_services.delete_one({"id": svc["id"]})
+        trace["services"].append(svc["id"])
+
+    par = await db.stars_parametres.find_one({"id": f"{v}|{ancien}"}, {"_id": 0})
+    if par and not await db.stars_parametres.find_one({"id": f"{v}|{nouveau}"}):
+        await db.stars_parametres.update_one({"id": f"{v}|{nouveau}"}, {"$set": {**par, "id": f"{v}|{nouveau}", "departement": nouveau}}, upsert=True)
+        await db.stars_parametres.delete_one({"id": par["id"]})
+
+    for a in await db.star_agendas.find({"ville": v, "departement": ancien}, {"_id": 0, "id": 1}).to_list(None):
+        await db.star_agendas.update_one({"id": a["id"]}, {"$set": {"departement": nouveau}})
+        trace["agendas"] += 1
+
+    for c in await db.stars_collectes.find({"ville": v}, {"_id": 0, "id": 1, "departements": 1}).to_list(None):
+        if ancien in (c.get("departements") or []):
+            await db.stars_collectes.update_one({"id": c["id"]}, {"$set": {"departements": list(dict.fromkeys(
+                nouveau if d == ancien else d for d in c["departements"]))}})
+        for r in await db.stars_collecte_reponses.find({"collecte_id": c["id"], "departement": ancien}, {"_id": 0, "id": 1}).to_list(None):
+            await db.stars_collecte_reponses.update_one({"id": r["id"]}, {"$set": {"departement": nouveau}})
+            trace["reponses"] += 1
+
+    # La liste de la ville : l'ancien nom disparaît, le nouveau apparaît
+    await db.stars_departements_masques.update_one(
+        {"id": f"{v}|{ancien}"}, {"$set": {"id": f"{v}|{ancien}", "ville": v, "nom": ancien, "le": _maintenant(), "par": _auteur(user)}}, upsert=True)
+    await db.stars_departements_masques.delete_one({"id": f"{v}|{nouveau}"})
+    if nouveau not in DEPARTEMENTS_BASE and not await db.stars_departements_custom.find_one({"nom": nouveau}):
+        await db.stars_departements_custom.insert_one({"nom": nouveau, "created_at": _maintenant(), "created_by": _auteur(user)})
+
+    await db.stars_renommages.insert_one({"id": uuid.uuid4().hex, "ville": v, "ancien": ancien, "nouveau": nouveau,
+                                          "le": _maintenant(), "par": _auteur(user), **trace})
+    return {"ok": True, "stars": len(trace["stars"]), "services": len(trace["services"])}
 
 
 # --------------------------------------------------------------------------- planning de service

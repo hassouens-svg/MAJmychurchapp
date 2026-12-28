@@ -15,7 +15,7 @@ export const homePathFor = (user) => {
     case 'responsable_secteur': return '/familles-impact/dashboard-responsable-secteur';
     case 'pilote_fi': return user.assigned_fi_id && user.city ? `/familles-impact/${encodeURIComponent(user.city)}/${user.assigned_fi_id}` : `/familles-impact${city}`;
     case 'responsable_evangelisation': return '/dynamique-evangelisation';
-    case 'star': case 'respo_departement': return '/ministere-stars/dashboard';
+    case 'star': case 'respo_departement': return '/ministere-stars/tableau-de-bord';
     default: return '/';
   }
 };

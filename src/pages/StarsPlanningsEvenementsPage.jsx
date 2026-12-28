@@ -369,7 +369,7 @@ export default function StarsPlanningsEvenementsPage() {
             <p className="text-sm text-slate-500">Créez un lien, envoyez-le : chaque STAR s&apos;inscrit avec son département, son rôle et un commentaire.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => navigate(`/ministere-stars/dashboard?ville=${encodeURIComponent(ville)}`)} className={bouton}><ArrowLeft className="h-4 w-4" />Tableau de bord STARS</button>
+            <button type="button" onClick={() => navigate(`/ministere-stars/tableau-de-bord?ville=${encodeURIComponent(ville)}`)} className={bouton}><ArrowLeft className="h-4 w-4" />Tableau de bord STARS</button>
             {!imposee && villes.length > 1 && (
               <select value={ville} onChange={(e) => setVille(e.target.value)} className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm" aria-label="Ville">
                 {villes.map((v) => <option key={v}>{v}</option>)}

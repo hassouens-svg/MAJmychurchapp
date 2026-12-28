@@ -9,7 +9,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { Users, TrendingUp, Star, Calendar, Eye, UserCheck, ArrowLeft, Search, Plus, Table, Download, ClipboardList, CalendarDays, Link2, Trash2, RotateCcw } from 'lucide-react';
+import { Users, TrendingUp, Star, Calendar, Eye, UserCheck, ArrowLeft, Search, Plus, Table, Download, ClipboardList, CalendarDays, Link2, Trash2, RotateCcw, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSelectedCity } from '../contexts/SelectedCityContext';
 import jsPDF from 'jspdf';
@@ -142,6 +142,15 @@ const MinistereStarsDashboardPage = () => {
       await starsApi('/departements-masques', { method: 'POST', body: { ville: villeDepts, nom: dept } });
       setMasques((l) => [...l, dept]);
       toast.success(`« ${dept} » retiré de la liste.`);
+    } catch (e) { toast.error(e.message); }
+  };
+  const renommerDepartement = async (dept) => {
+    const nouveau = (window.prompt(`Nouveau nom pour « ${dept} » (${villeDepts}) :`, dept) || '').trim();
+    if (!nouveau || nouveau === dept) return;
+    try {
+      const r = await starsApi('/departements/renommer', { method: 'POST', body: { ville: villeDepts, ancien: dept, nouveau } });
+      toast.success(`Renommé en « ${nouveau} » : ${r.stars} fiche(s) mise(s) à jour.`);
+      window.location.reload();
     } catch (e) { toast.error(e.message); }
   };
   const retablirDepartement = async (dept) => {
@@ -538,6 +547,11 @@ const MinistereStarsDashboardPage = () => {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {peutGererDepts && (
+              <Button variant="outline" onClick={() => navigate(`/ministere-stars/tableau-de-bord${(villeFromUrl || cityDisplay) ? `?ville=${encodeURIComponent(villeFromUrl || cityDisplay)}` : ''}`)} data-testid="stars-tableau-de-bord">
+                <ArrowLeft className="h-4 w-4 mr-2" />Tableau de bord STARS
+              </Button>
+            )}
             <Button onClick={() => navigate(`/ministere-stars/planning${(villeFromUrl || cityDisplay) ? `?ville=${encodeURIComponent(villeFromUrl || cityDisplay)}` : ''}`)} className="bg-indigo-600 hover:bg-indigo-700" data-testid="stars-planning">
               <ClipboardList className="h-4 w-4 mr-2" />Planning de service
             </Button>
@@ -747,13 +761,19 @@ const MinistereStarsDashboardPage = () => {
                       state: { publicMode: isPublicMode, ville: getEffectiveCity() }
                     })}
                     variant="outline"
-                    className={`h-auto w-full py-4 justify-between ${peutGererDepts && villeDepts ? 'pr-14' : ''}`}
+                    className={`h-auto w-full py-4 justify-between ${peutGererDepts && villeDepts ? 'pr-24' : ''}`}
                   >
                     <span className="font-medium text-left">{dept}</span>
                     <span className="text-sm bg-orange-100 text-orange-700 px-2 py-1 rounded">
                       {stats?.par_departement?.[dept] || 0}
                     </span>
                   </Button>
+                  {peutGererDepts && villeDepts && (
+                    <button type="button" onClick={() => renommerDepartement(dept)} aria-label={`Renommer le département ${dept}`} title="Renommer"
+                      className="absolute right-10 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-300 hover:bg-indigo-50 hover:text-indigo-600" data-testid={`renommer-dept-${dept}`}>
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  )}
                   {peutGererDepts && villeDepts && (
                     <button type="button" onClick={() => retirerDepartement(dept)} aria-label={`Supprimer le département ${dept}`} title="Supprimer de la liste"
                       className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-slate-300 hover:bg-rose-50 hover:text-rose-600" data-testid={`retirer-dept-${dept}`}>

@@ -94,7 +94,8 @@ const MODULES_VILLE = [
     { path: `/evangelisation/workspace/${c}`, label: "Dynamique d'Évangélisation", icon: Heart },
   ] },
   { module: 'ministere-stars', test: /^\/(ministere-stars|select-ville-stars)/, section: 'Ministère des STARS', items: (c) => [
-    { path: `/ministere-stars/dashboard?ville=${c}`, label: 'Tableau de bord STARS', icon: LayoutGrid },
+    { path: `/ministere-stars/tableau-de-bord?ville=${c}`, label: 'Tableau de bord STARS', icon: LayoutGrid },
+    { path: `/ministere-stars/dashboard?ville=${c}`, label: 'Détail des STARS', icon: Users },
     { path: `/ministere-stars/planning?ville=${c}`, label: 'Planning de service', icon: Church },
     { path: `/ministere-stars/agenda?ville=${c}`, label: 'Agenda annuel', icon: BarChart3 },
     { path: `/ministere-stars/plannings-evenements?ville=${c}`, label: "Plannings d'événement", icon: ClipboardList },
