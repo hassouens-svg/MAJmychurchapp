@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, CalendarDays, Copy, Download, ExternalLink, LayoutGrid, Link2, Loader2, Lock, Pencil, Plus, RefreshCw, Rows3, Trash2, Unlock, Users,
+  ArrowLeft, BadgeCheck, CalendarDays, Copy, Download, ExternalLink, LayoutGrid, Link2, Loader2, Lock, Pencil, Plus, RefreshCw, Rows3, Trash2, Unlock, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import jsPDF from 'jspdf';
@@ -35,7 +35,7 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
     const i = initial || {};
     setF({ titre: i.titre || '', date: i.date || '', description: i.description || '', departements: i.departements || [],
       moments: (i.moments || []).join('\n'), roles: (i.roles || []).join('\n'), type: i.type || 'evenement',
-      planning_service: i.planning_service !== false, planning_public: i.planning_public !== false });
+      planning_service: i.planning_service !== false, planning_public: i.planning_public !== false, question_badge: i.question_badge !== false });
     setTous(!(i.departements || []).length);
   }, [ouvert, initial]);
   if (!f) return null;
@@ -56,7 +56,7 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
     setEnvoi(true);
     try {
       await onSave({ titre: f.titre, date: f.date || '', description: f.description, departements: tous ? [] : f.departements, moments: lignes(f.moments), roles: lignes(f.roles),
-        type: f.type, planning_service: f.planning_service, planning_public: f.planning_public });
+        type: f.type, planning_service: f.planning_service, planning_public: f.planning_public, question_badge: f.question_badge });
       onClose();
     } catch (err) { toast.error(err.message); } finally { setEnvoi(false); }
   };
@@ -120,6 +120,8 @@ function FormulaireCollecte({ ouvert, onClose, departements, initial, onSave }) 
               <span><b>Ajouter au planning de service</b> à cette date : chaque inscription apparaît dans le planning de son département. Ce qui y est déjà saisi n&apos;est pas touché.</span></label>
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={f.planning_public} onChange={(e) => setF({ ...f, planning_public: e.target.checked })} />
               <span><b>Bouton « Voir le planning »</b> sur le lien : les STARS voient qui sert, où et quand.</span></label>
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={f.question_badge} onChange={(e) => setF({ ...f, question_badge: e.target.checked })} data-testid="collecte-question-badge" />
+              <span><b>Question « Avez-vous votre badge de service ? »</b> : vous obtenez la liste des badges à préparer.</span></label>
           </div>
           <div className="flex justify-end gap-2 border-t pt-4">
             <button type="button" onClick={onClose} className={bouton}>Annuler</button>
@@ -168,19 +170,34 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
       const avecMoments = moments.length > 0;
       const body = [];
       parDept.forEach(([d, l]) => {
-        const vide = avecMoments ? ['—', '', '', ''] : ['—', '', ''];
+        const vide = avecMoments ? ['—', '', '', '', ''] : ['—', '', '', ''];
         if (!l.length) { body.push([{ content: d, styles: { fontStyle: 'bold' } }, ...vide]); return; }
         l.forEach((r, i) => {
-          const cellules = [r.nom, r.role || '', ...(avecMoments ? [(r.moments || []).join(', ')] : []), r.commentaire || ''];
+          const cellules = [r.nom, r.role || '', ...(avecMoments ? [(r.moments || []).join(', ')] : []), r.badge === 'non' ? 'Non' : r.badge === 'oui' ? 'Oui' : '', r.commentaire || ''];
           body.push(i === 0 ? [{ content: d, rowSpan: l.length, styles: { fontStyle: 'bold' } }, ...cellules] : cellules);
         });
       });
       autoTable(doc, {
-        startY: 29, head: [['Département', 'Nom', 'Rôle', ...(avecMoments ? ['Moments'] : []), 'Commentaire']], body,
+        startY: 29, head: [['Département', 'Nom', 'Rôle', ...(avecMoments ? ['Moments'] : []), 'Badge', 'Commentaire']], body,
         styles: { fontSize: 9, cellPadding: 2.2, valign: 'top' }, headStyles: { fillColor: [79, 70, 229] },
       });
     }
     doc.save(`${c.titre.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`);
+  };
+
+  const sansBadge = reps.filter((r) => r.badge === 'non').sort((a, b) => a.departement.localeCompare(b.departement, 'fr') || a.nom.localeCompare(b.nom, 'fr'));
+  const pdfBadges = () => {
+    const doc = new jsPDF();
+    doc.setFontSize(16); doc.text(`Badges à préparer · ${c.titre}`, 14, 16);
+    doc.setFontSize(10); doc.setTextColor(100);
+    doc.text([c.ville, c.date ? dateLongue(c.date) : '', `${sansBadge.length} badge${sansBadge.length > 1 ? 's' : ''}`].filter(Boolean).join(' · '), 14, 23);
+    doc.setTextColor(0);
+    autoTable(doc, {
+      startY: 29, head: [['Fait', 'Nom', 'Département', 'Rôle', ...(moments.length ? ['Moments'] : [])]],
+      body: sansBadge.map((r) => ['', r.nom, r.departement, r.role || '', ...(moments.length ? [(r.moments || []).join(', ')] : [])]),
+      styles: { fontSize: 10, cellPadding: 2.5 }, headStyles: { fillColor: [180, 83, 9] }, columnStyles: { 0: { cellWidth: 14 } },
+    });
+    doc.save(`Badges_${c.titre.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`);
   };
 
   const supprimer = async (r) => {
@@ -190,7 +207,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
   const sauverAjout = async (e) => {
     e.preventDefault();
     try {
-      await starsApi(`/collectes/${c.id}/reponses`, { method: 'POST', body: { departement: ajout.departement, nom: ajout.nom, role: ajout.role, commentaire: ajout.commentaire, moments: ajout.moments || [] } });
+      await starsApi(`/collectes/${c.id}/reponses`, { method: 'POST', body: { departement: ajout.departement, nom: ajout.nom, role: ajout.role, commentaire: ajout.commentaire, moments: ajout.moments || [], badge: ajout.badge || '' } });
       toast.success('Ajouté au planning.'); setAjout(null); charger();
     } catch (err) { toast.error(err.message); }
   };
@@ -220,6 +237,15 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
         <p className="mb-4 rounded-lg bg-slate-100 px-4 py-2.5 text-sm text-slate-600">Ce planning n&apos;est pas relié au planning de service. Modifiez-le pour l&apos;ajouter.</p>
       )}
 
+      {c.question_badge !== false && data && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900" data-testid="badges-a-preparer">
+          <span><BadgeCheck className="mr-1.5 inline h-4 w-4" />{sansBadge.length
+            ? <><b>{sansBadge.length} badge{sansBadge.length > 1 ? 's' : ''} à préparer</b> : {sansBadge.slice(0, 6).map((r) => r.nom).join(', ')}{sansBadge.length > 6 ? '…' : ''}</>
+            : 'Tous les inscrits ont leur badge de service.'}</span>
+          {!!sansBadge.length && <button type="button" onClick={pdfBadges} className="inline-flex items-center gap-1.5 font-semibold underline" data-testid="badges-pdf"><Download className="h-4 w-4" />Liste des badges (PDF)</button>}
+        </div>
+      )}
+
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex gap-1 rounded-md bg-slate-100 p-1 text-sm">
           <button type="button" onClick={() => setVue('liste')} className={`flex items-center gap-1.5 rounded px-3 py-1.5 ${vue === 'liste' ? 'bg-white font-semibold shadow-sm' : 'text-slate-600'}`}><Rows3 className="h-4 w-4" />Par département</button>
@@ -244,7 +270,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
                   {l.map((r) => (
                     <li key={r.id} className="group flex items-start gap-2 px-4 py-2.5 text-sm">
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium text-slate-900">{r.nom}{!r.star_id && <span className="ml-1.5 rounded bg-amber-50 px-1.5 text-[11px] font-medium text-amber-700">ajouté à la main</span>}</p>
+                        <p className="font-medium text-slate-900">{r.nom}{r.badge === 'non' && <span className="ml-1.5 rounded bg-amber-100 px-1.5 text-[11px] font-semibold text-amber-800">sans badge</span>}{r.badge === 'oui' && <span className="ml-1.5 rounded bg-emerald-50 px-1.5 text-[11px] font-medium text-emerald-700">badge</span>}</p>
                         <p className="text-slate-600">{[r.role, (r.moments || []).join(', ')].filter(Boolean).join(' · ') || <span className="text-slate-400">Rôle non précisé</span>}</p>
                         {r.commentaire && <p className="mt-0.5 text-xs italic text-slate-500">« {r.commentaire} »</p>}
                       </div>
@@ -313,6 +339,12 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
                   const on = ajout.moments.includes(m);
                   return <button key={m} type="button" onClick={() => setAjout({ ...ajout, moments: on ? ajout.moments.filter((x) => x !== m) : [...ajout.moments, m] })} className={`rounded-full border px-3 py-1 text-sm ${on ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200'}`}>{m}</button>;
                 })}</div>
+              )}
+              {c.question_badge !== false && (
+                <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Badge de service</span>
+                  <select className={champ} value={ajout.badge || ''} onChange={(e) => setAjout({ ...ajout, badge: e.target.value })}>
+                    <option value="">Non précisé</option><option value="oui">A son badge</option><option value="non">Badge à préparer</option>
+                  </select></label>
               )}
               <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Commentaire</span><input className={champ} value={ajout.commentaire} onChange={(e) => setAjout({ ...ajout, commentaire: e.target.value })} /></label>
               <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setAjout(null)} className={bouton}>Annuler</button><button type="submit" className="h-9 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white">Ajouter</button></div>
@@ -394,6 +426,7 @@ export default function StarsPlanningsEvenementsPage() {
                 </div>
                 <p className="mt-2 text-xs font-medium text-slate-500">{c.type === 'dimanche' ? 'Dimanche (cultes)' : 'Événement spécial'}{c.planning_service !== false && c.date ? ' · relié au planning de service' : ''}</p>
                 <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-700"><Users className="h-4 w-4 text-indigo-500" /><b>{c.inscriptions}</b> inscrit{c.inscriptions > 1 ? 's' : ''} · {c.departements?.length ? `${c.departements.length} département${c.departements.length > 1 ? 's' : ''}` : 'tous les départements'}</p>
+                {c.question_badge !== false && c.sans_badge > 0 && <p className="mt-1 text-sm font-medium text-amber-700">{c.sans_badge} badge{c.sans_badge > 1 ? 's' : ''} à préparer</p>}
                 <div className="mt-3 flex items-center gap-2 rounded-md bg-slate-50 px-2 py-1.5"><Link2 className="h-4 w-4 shrink-0 text-slate-400" /><span className="truncate text-xs text-slate-600">{lien(c)}</span></div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button type="button" onClick={() => copier(c)} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-700" data-testid="collecte-copier"><Copy className="h-4 w-4" />Copier le lien</button>

@@ -24,6 +24,7 @@ export default function PlanningStarsPublicPage() {
   const [role, setRole] = useState('');
   const [commentaire, setCommentaire] = useState('');
   const [moments, setMoments] = useState([]);
+  const [badge, setBadge] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [fini, setFini] = useState(null);
   const [message, setMessage] = useState('');
@@ -38,7 +39,7 @@ export default function PlanningStarsPublicPage() {
   const d = useMemo(() => p?.departements.find((x) => x.nom === dept), [p, dept]);
   const depts = useMemo(() => (p?.departements || []).filter((x) => sansAccent(x.nom).includes(sansAccent(rechercheDept))), [p, rechercheDept]);
 
-  const recommencer = () => { setFini(null); setDept(''); setStarId(''); setManuel(false); setNom(''); setRole(''); setCommentaire(''); setMoments([]); setMessage(''); };
+  const recommencer = () => { setFini(null); setDept(''); setStarId(''); setManuel(false); setNom(''); setRole(''); setCommentaire(''); setMoments([]); setBadge(''); setMessage(''); };
   const choisirDept = (n) => { setDept(n); setStarId(''); setManuel(false); setNom(''); setMessage(''); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   const envoyer = async (e) => {
@@ -46,11 +47,12 @@ export default function PlanningStarsPublicPage() {
     setMessage('');
     if (!starId && !nom.trim()) { setMessage('Choisissez votre nom ou écrivez-le.'); return; }
     if (p.moments?.length && !moments.length) { setMessage('Choisissez au moins un moment.'); return; }
+    if (p.question_badge !== false && !badge) { setMessage('Dites-nous si vous avez votre badge de service.'); return; }
     setEnvoi(true);
     try {
       const r = await fetch(`${API}/${encodeURIComponent(jeton)}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...enteteEglise() },
-        body: JSON.stringify({ departement: dept, star_id: starId || null, nom: starId ? '' : nom.trim(), role, commentaire, moments }),
+        body: JSON.stringify({ departement: dept, star_id: starId || null, nom: starId ? '' : nom.trim(), role, commentaire, moments, badge }),
       });
       const res = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(res.detail || 'Envoi impossible.');
@@ -193,6 +195,17 @@ export default function PlanningStarsPublicPage() {
             <input className={champ} list="roles-planning" placeholder="ex. Régie, cadreur, accueil…" value={role} onChange={(e) => setRole(e.target.value)} data-testid="planning-role" />
             <datalist id="roles-planning">{(p.roles || []).map((r) => <option key={r} value={r} />)}</datalist>
           </label>
+          {p.question_badge !== false && (
+            <div className="sm:col-span-2" role="radiogroup" aria-label="Badge de service">
+              <span className="mb-1.5 block text-sm font-semibold text-slate-800">Avez-vous votre badge de service ?</span>
+              <div className="grid grid-cols-2 gap-2">
+                {[['oui', 'Oui, je l’ai'], ['non', 'Non, il me faut un badge']].map(([v, t]) => (
+                  <button key={v} type="button" role="radio" aria-checked={badge === v} onClick={() => setBadge(v)} data-testid={`planning-badge-${v}`}
+                    className={`min-h-12 rounded-xl border px-3 py-2 text-sm font-semibold transition ${badge === v ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>{t}</button>
+                ))}
+              </div>
+            </div>
+          )}
           <label className="block sm:col-span-2">
             <span className="mb-1.5 block text-sm font-semibold text-slate-800">Commentaire <span className="font-normal text-slate-500">(facultatif)</span></span>
             <textarea className={`${champ} h-24 py-3`} placeholder="Disponibilités, contraintes, remarques…" value={commentaire} onChange={(e) => setCommentaire(e.target.value)} />

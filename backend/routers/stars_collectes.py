@@ -65,6 +65,7 @@ class NouvelleCollecte(BaseModel):
     type: str = "evenement"   # « dimanche » (culte) ou « evenement » (événement spécial)
     planning_service: bool = True   # les inscriptions vont dans le planning de service à cette date
     planning_public: bool = True    # bouton « Voir le planning » sur le lien
+    question_badge: bool = True     # question « Avez-vous votre badge de service ? »
     titre: str
     description: str = ""
     date: Optional[str] = None
@@ -77,6 +78,7 @@ class MajCollecte(BaseModel):
     type: Optional[str] = None
     planning_service: Optional[bool] = None
     planning_public: Optional[bool] = None
+    question_badge: Optional[bool] = None
     titre: Optional[str] = None
     description: Optional[str] = None
     date: Optional[str] = None
@@ -91,12 +93,16 @@ async def lister(ville: Optional[str] = None, user: dict = Depends(get_current_u
     v = _ville(user, ville)
     collectes = await db.stars_collectes.find({"ville": v}, {"_id": 0}).to_list(None)
     reps = await db.stars_collecte_reponses.find({"collecte_id": {"$in": [c["id"] for c in collectes]}},
-                                                 {"_id": 0, "collecte_id": 1}).to_list(None) if collectes else []
-    nb = {}
+                                                 {"_id": 0, "collecte_id": 1, "badge": 1}).to_list(None) if collectes else []
+    nb, sans = {}, {}
     for r in reps:
         nb[r["collecte_id"]] = nb.get(r["collecte_id"], 0) + 1
+        if r.get("badge") == "non":
+            sans[r["collecte_id"]] = sans.get(r["collecte_id"], 0) + 1
     for c in collectes:
         c["inscriptions"] = nb.get(c["id"], 0)
+        c["sans_badge"] = sans.get(c["id"], 0)
+        c.setdefault("question_badge", True)
     return {"ville": v, "collectes": sorted(collectes, key=lambda c: c.get("cree_le", ""), reverse=True),
             "departements": await _departements_ville(v)}
 
@@ -114,6 +120,7 @@ async def creer(data: NouvelleCollecte, user: dict = Depends(get_current_user)):
     doc = {
         "id": uuid.uuid4().hex, "jeton": secrets.token_urlsafe(9), "ville": v, "titre": titre, "type": type_,
         "planning_service": bool(data.planning_service), "planning_public": bool(data.planning_public),
+        "question_badge": bool(data.question_badge),
         "description": _propre(data.description, 600), "date": _date(data.date) if data.date else "",
         "departements": _liste(data.departements, 80), "moments": moments, "roles": _liste(data.roles, 60),
         "actif": True, "cree_le": _maintenant(), "cree_par": _auteur(user),
@@ -142,7 +149,7 @@ async def modifier(cid: str, data: MajCollecte, user: dict = Depends(get_current
         maj["actif"] = bool(data.actif)
     if data.type is not None:
         maj["type"] = "dimanche" if data.type == "dimanche" else "evenement"
-    for k in ("planning_service", "planning_public"):
+    for k in ("planning_service", "planning_public", "question_badge"):
         if getattr(data, k) is not None:
             maj[k] = bool(getattr(data, k))
     nouveau = {**c, **maj}
@@ -179,6 +186,7 @@ class Reponse(BaseModel):
     role: str = ""
     commentaire: str = ""
     moments: List[str] = Field(default_factory=list)
+    badge: str = ""   # « oui » / « non » : a son badge de service ce jour-là
 
 
 def _cle_nom(t: str) -> str:
@@ -228,7 +236,8 @@ async def _enregistrer(c: dict, r: Reponse, auteur: str, rid: Optional[str] = No
         star_id, nom = await _star_depuis_nom(c["ville"], nom, dept, auteur)
     moments = [m for m in _liste(r.moments) if not c.get("moments") or m in c["moments"]]
     doc = {"collecte_id": c["id"], "departement": dept, "star_id": star_id, "nom": nom,
-           "role": _propre(r.role, 80), "commentaire": _propre(r.commentaire, 500), "moments": moments}
+           "role": _propre(r.role, 80), "commentaire": _propre(r.commentaire, 500), "moments": moments,
+           "badge": r.badge if r.badge in ("oui", "non") else ""}
     # Une même personne n'apparaît qu'une fois par département : la nouvelle réponse remplace l'ancienne
     existant = None
     if rid:
@@ -353,6 +362,7 @@ async def lire_public(jeton: str):
         "titre": c["titre"], "description": c.get("description", ""), "date": c.get("date", ""), "ville": c["ville"],
         "actif": c.get("actif", True), "moments": c.get("moments", []), "roles": c.get("roles", []),
         "type": c.get("type", "evenement"), "planning_public": c.get("planning_public", True),
+        "question_badge": c.get("question_badge", True),
         "departements": [{"nom": d, "membres": membres.get(d, []), "inscrits": inscrits.get(d, [])} for d in depts],
     }
 
@@ -364,6 +374,8 @@ async def repondre_public(jeton: str, r: Reponse):
         raise HTTPException(status_code=403, detail="Les inscriptions à ce planning sont fermées.")
     if await db.stars_collecte_reponses.count_documents({"collecte_id": c["id"]}) >= 2000:
         raise HTTPException(status_code=429, detail="Ce planning est complet.")
+    if c.get("question_badge", True) and r.badge not in ("oui", "non"):
+        raise HTTPException(status_code=400, detail="Dites-nous si vous avez votre badge de service.")
     doc = await _enregistrer(c, r, "lien public")
     await synchroniser(c, c)
     return {"ok": True, "mise_a_jour": doc["mise_a_jour"], "nom": doc["nom"], "departement": doc["departement"]}
