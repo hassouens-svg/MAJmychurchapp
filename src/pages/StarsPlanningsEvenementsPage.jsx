@@ -9,6 +9,7 @@ import autoTable from 'jspdf-autotable';
 import AppShell from '../components/AppShell';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { lienPublic } from '../lib/eglise';
+import { PlanningTableau, pdfPlanningA3 } from '../components/stars/PlanningTableau';
 import { couleurDept, dateCourte, dateLongue, iso, starsApi, useVilleStars } from '../lib/stars';
 
 /** Plannings d'événement à remplir par lien (ex. « Planning de service Nuit de la Traversée »). */
@@ -239,6 +240,11 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
   const moments = c.moments || [];
 
   const pdf = () => {
+    if (vue === 'grille') {
+      pdfPlanningA3({ titre: c.titre, sousTitre: [`Ministère des STARS · ${c.ville}`, c.date && dateLongue(c.date)].filter(Boolean).join(' · '),
+        lignes: parDept.map(([d, l]) => ({ departement: d, personnes: l })), moments });
+      return;
+    }
     const doc = new jsPDF({ orientation: 'landscape' });
     doc.setFontSize(16); doc.text(c.titre, 14, 16);
     doc.setFontSize(10); doc.setTextColor(100);
@@ -322,7 +328,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => copier(c)} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white px-3 text-sm font-semibold text-indigo-700"><Copy className="h-4 w-4" />Copier le lien</button>
-          <button type="button" onClick={pdf} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white/15 px-3 text-sm font-semibold hover:bg-white/25" data-testid="collecte-pdf"><Download className="h-4 w-4" />PDF</button>
+          <button type="button" onClick={pdf} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white/15 px-3 text-sm font-semibold hover:bg-white/25" data-testid="collecte-pdf"><Download className="h-4 w-4" />{vue === 'grille' ? 'PDF A3' : 'PDF'}</button>
           <button type="button" onClick={onModifier} className="inline-flex h-9 items-center gap-1.5 rounded-md bg-white/15 px-3 text-sm font-semibold hover:bg-white/25"><Pencil className="h-4 w-4" />Modifier</button>
         </div>
       </div>
@@ -422,40 +428,8 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
           {!parDept.length && <p className="rounded-xl bg-white p-10 text-center text-slate-500 md:col-span-2 xl:col-span-3">Aucune inscription pour l&apos;instant. Copiez le lien et envoyez-le aux STARS.</p>}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" data-testid="collecte-grille">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="sticky left-0 bg-slate-50 px-4 py-3">Département</th>
-                {moments.length ? moments.map((m) => <th key={m} className="px-4 py-3">{m}</th>) : <><th className="px-4 py-3">Nom</th><th className="px-4 py-3">Rôle</th><th className="px-4 py-3">Commentaire</th></>}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {parDept.map(([d, l]) => {
-                const col = couleurDept(d);
-                if (moments.length) {
-                  return (
-                    <tr key={d} className="align-top">
-                      <td className="sticky left-0 bg-white px-4 py-3 font-semibold" style={{ color: col.fort, borderLeft: `4px solid ${col.fort}` }}>{d}<span className="ml-1 text-xs font-normal text-slate-400">({l.length})</span></td>
-                      {moments.map((m) => {
-                        const qui = l.filter((r) => (r.moments || []).includes(m));
-                        return <td key={m} className="px-4 py-3">{qui.length ? qui.map((r) => <p key={r.id}><span className="font-medium text-slate-900">{r.nom}</span>{r.role && <span className="text-slate-500"> · {r.role}</span>}</p>) : <span className="text-rose-400">—</span>}</td>;
-                      })}
-                    </tr>
-                  );
-                }
-                return (l.length ? l : [null]).map((r, i) => (
-                  <tr key={r?.id || d} className="align-top">
-                    {i === 0 && <td rowSpan={Math.max(l.length, 1)} className="sticky left-0 bg-white px-4 py-3 font-semibold" style={{ color: col.fort, borderLeft: `4px solid ${col.fort}` }}>{d}</td>}
-                    <td className="px-4 py-2.5 font-medium text-slate-900">{r?.nom || <span className="text-rose-400">Personne</span>}</td>
-                    <td className="px-4 py-2.5 text-slate-700">{r?.role}</td>
-                    <td className="px-4 py-2.5 text-slate-500">{r?.commentaire}</td>
-                  </tr>
-                ));
-              })}
-            </tbody>
-          </table>
-        </div>
+        <PlanningTableau idTest="collecte-grille" titre={c.titre} sousTitre={[`Ministère des STARS · ${c.ville}`, c.date && dateLongue(c.date)].filter(Boolean).join(' · ')}
+          lignes={parDept.map(([d, l]) => ({ departement: d, personnes: l }))} moments={moments} />
       )}
 
       <Dialog open={!!ajout} onOpenChange={(o) => !o && setAjout(null)}>

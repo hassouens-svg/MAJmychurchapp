@@ -222,12 +222,26 @@ async def supprimer(cid: str, user: dict = Depends(get_current_user)):
     return {"ok": True}
 
 
+async def _avec_prenom_nom(reps: List[dict], ville: str) -> List[dict]:
+    """Ajoute « prenom » et « nom_famille » : ceux de la fiche STAR, sinon le premier mot puis le reste du nom écrit."""
+    ids = list({r["star_id"] for r in reps if r.get("star_id")})
+    fiches = {s["id"]: s for s in await db.stars.find({"id": {"$in": ids}, "ville": ville}, {"_id": 0, "id": 1, "prenom": 1, "nom": 1}).to_list(None)} if ids else {}
+    for r in reps:
+        f = fiches.get(r.get("star_id"))
+        if f and (f.get("prenom") or f.get("nom")):
+            r["prenom"], r["nom_famille"] = (f.get("prenom") or "").strip(), (f.get("nom") or "").strip()
+        else:
+            mots = (r.get("nom") or "").split()
+            r["prenom"], r["nom_famille"] = (mots[0] if mots else ""), " ".join(mots[1:])
+    return reps
+
+
 @router.get("/stars/programme/collectes/{cid}/reponses")
 async def reponses(cid: str, user: dict = Depends(get_current_user)):
     c = await _collecte(cid, user)
     reps = await db.stars_collecte_reponses.find({"collecte_id": c["id"]}, {"_id": 0}).to_list(None)
     reps.sort(key=lambda r: (r.get("departement", "").lower(), r.get("nom", "").lower()))
-    return {"collecte": c, "reponses": reps}
+    return {"collecte": c, "reponses": await _avec_prenom_nom(reps, c["ville"])}
 
 
 class Reponse(BaseModel):
@@ -504,10 +518,11 @@ async def lire_public(jeton: str):
     for d in membres:
         membres[d].sort(key=lambda x: x["nom"].lower())
     reps = await db.stars_collecte_reponses.find({"collecte_id": c["id"], "statut": {"$ne": "a_valider"}},
-                                                 {"_id": 0, "departement": 1, "nom": 1, "role": 1, "moments": 1}).to_list(None)
+                                                 {"_id": 0, "departement": 1, "nom": 1, "role": 1, "moments": 1, "star_id": 1}).to_list(None)
     inscrits = {}
-    for r in (reps if c.get("planning_public", True) else []):
-        inscrits.setdefault(r["departement"], []).append({"nom": r["nom"], "role": r.get("role", ""), "moments": r.get("moments", [])})
+    for r in (await _avec_prenom_nom(reps, c["ville"]) if c.get("planning_public", True) else []):
+        inscrits.setdefault(r["departement"], []).append({"nom": r["nom"], "prenom": r["prenom"], "nom_famille": r["nom_famille"],
+                                                         "role": r.get("role", ""), "moments": r.get("moments", [])})
     return {
         "titre": c["titre"], "description": c.get("description", ""), "date": c.get("date", ""), "ville": c["ville"],
         "actif": c.get("actif", True), "moments": c.get("moments", []), "roles": c.get("roles", []),
