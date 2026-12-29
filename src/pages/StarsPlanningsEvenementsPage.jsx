@@ -224,6 +224,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [vue, setVue] = useState('liste');
+  const [deptBadges, setDeptBadges] = useState('');
   const [ajout, setAjout] = useState(null);
   const charger = useCallback(() => starsApi(`/collectes/${collecte.id}/reponses`).then(setData).catch((e) => toast.error(e.message)), [collecte.id]);
   useEffect(() => { charger(); }, [charger]);
@@ -290,19 +291,21 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
       toast.success(corps.action === 'refuser' ? 'Inscription refusée.' : 'Inscription validée.'); charger();
     } catch (e) { toast.error(e.message); }
   };
-  const sansBadge = reps.filter((r) => r.badge === 'non').sort((a, b) => a.departement.localeCompare(b.departement, 'fr') || a.nom.localeCompare(b.nom, 'fr'));
+  const sansBadgeTous = reps.filter((r) => r.badge === 'non');
+  const deptsSansBadge = [...new Set(sansBadgeTous.map((r) => r.departement))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const sansBadge = sansBadgeTous.filter((r) => !deptBadges || r.departement === deptBadges).sort((a, b) => a.departement.localeCompare(b.departement, 'fr') || a.nom.localeCompare(b.nom, 'fr'));
   const pdfBadges = () => {
     const doc = new jsPDF();
     doc.setFontSize(16); doc.text(`Badges à préparer · ${c.titre}`, 14, 16);
     doc.setFontSize(10); doc.setTextColor(100);
-    doc.text([c.ville, c.date ? dateLongue(c.date) : '', `${sansBadge.length} badge${sansBadge.length > 1 ? 's' : ''}`].filter(Boolean).join(' · '), 14, 23);
+    doc.text([c.ville, deptBadges, c.date ? dateLongue(c.date) : '', `${sansBadge.length} badge${sansBadge.length > 1 ? 's' : ''}`].filter(Boolean).join(' · '), 14, 23);
     doc.setTextColor(0);
     autoTable(doc, {
       startY: 29, head: [['Fait', 'Nom', 'Département', 'Rôle', ...(moments.length ? ['Moments'] : [])]],
       body: sansBadge.map((r) => ['', r.nom, r.departement, r.role || '', ...(moments.length ? [(r.moments || []).join(', ')] : [])]),
       styles: { fontSize: 10, cellPadding: 2.5 }, headStyles: { fillColor: [180, 83, 9] }, columnStyles: { 0: { cellWidth: 14 } },
     });
-    doc.save(`Badges_${c.titre.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`);
+    doc.save(`Badges_${deptBadges ? `${deptBadges}_` : ""}${c.titre.replace(/[^\p{L}\p{N}]+/gu, '_')}.pdf`);
   };
 
   const supprimer = async (r) => {
@@ -347,7 +350,14 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
           <span><BadgeCheck className="mr-1.5 inline h-4 w-4" />{sansBadge.length
             ? <><b>{sansBadge.length} badge{sansBadge.length > 1 ? 's' : ''} à préparer</b> : {sansBadge.slice(0, 6).map((r) => r.nom).join(', ')}{sansBadge.length > 6 ? '…' : ''}</>
             : 'Tous les inscrits ont leur badge de service.'}</span>
-          {!!sansBadge.length && <button type="button" onClick={() => navigate(`/ministere-stars/badges?ville=${encodeURIComponent(c.ville)}&onglet=evenement&planning=${c.id}`)} className="inline-flex items-center gap-1.5 font-semibold underline" data-testid="badges-imprimer"><BadgeCheck className="h-4 w-4" />Imprimer les badges</button>}
+          {deptsSansBadge.length > 1 && (
+            <select value={deptBadges} onChange={(e) => setDeptBadges(e.target.value)} aria-label="Département des badges" data-testid="badges-dept"
+              className="h-8 rounded-md border border-amber-300 bg-white px-2 text-sm text-slate-800">
+              <option value="">Tous les départements ({sansBadgeTous.length})</option>
+              {deptsSansBadge.map((d) => <option key={d} value={d}>{d} ({sansBadgeTous.filter((r) => r.departement === d).length})</option>)}
+            </select>
+          )}
+          {!!sansBadge.length && <button type="button" onClick={() => navigate(`/ministere-stars/badges?ville=${encodeURIComponent(c.ville)}&onglet=evenement&planning=${c.id}${deptBadges ? `&dept=${encodeURIComponent(deptBadges)}` : ''}`)} className="inline-flex items-center gap-1.5 font-semibold underline" data-testid="badges-imprimer"><BadgeCheck className="h-4 w-4" />Imprimer les badges</button>}
           {!!sansBadge.length && <button type="button" onClick={pdfBadges} className="inline-flex items-center gap-1.5 font-semibold underline" data-testid="badges-pdf"><Download className="h-4 w-4" />Liste des badges (PDF)</button>}
         </div>
       )}
