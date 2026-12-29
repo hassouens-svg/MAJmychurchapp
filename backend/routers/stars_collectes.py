@@ -132,6 +132,7 @@ class MajCollecte(BaseModel):
     moments: Optional[List[str]] = None
     roles: Optional[List[str]] = None
     actif: Optional[bool] = None
+    badge: Optional[dict] = None   # modèle de badge de l'événement : modele, titre1, titre2, evenement, logo
 
 
 @router.get("/stars/programme/collectes")
@@ -203,7 +204,20 @@ async def modifier(cid: str, data: MajCollecte, user: dict = Depends(get_current
     for k in ("planning_service", "planning_public", "question_badge"):
         if getattr(data, k) is not None:
             maj[k] = bool(getattr(data, k))
+    badge_seul = bool(data.badge is not None and not maj)
+    if data.badge is not None:
+        b = data.badge or {}
+        logo = str(b.get("logo") or "")
+        if logo and not (logo.startswith("/badges/") or (logo.startswith("data:image/") and len(logo) <= 700_000)):
+            raise HTTPException(status_code=400, detail="Logo trop lourd : choisissez une image plus petite.")
+        maj["badge"] = {"modele": "prestige" if b.get("modele") == "prestige" else "classique",
+                        "titre1": _propre(str(b.get("titre1") or ""), 20), "titre2": _propre(str(b.get("titre2") or ""), 24),
+                        "evenement": _propre(str(b.get("evenement") or ""), 60), "logo": logo}
     nouveau = {**c, **maj}
+    if badge_seul:
+        maj["maj_le"] = _maintenant()
+        await db.stars_collectes.update_one({"id": c["id"]}, {"$set": maj})
+        return {**c, **maj}
     if nouveau.get("planning_service") and not nouveau.get("date"):
         raise HTTPException(status_code=400, detail="Choisissez la date pour l'ajouter au planning de service.")
     if maj:
@@ -254,6 +268,7 @@ class Reponse(BaseModel):
     badge: str = ""   # « oui » / « non » : a son badge de service ce jour-là
     questions: dict = Field(default_factory=dict)   # réponses aux questions personnalisées {id: réponse}
     confirmer: bool = False   # la personne confirme vouloir s'inscrire une nouvelle fois
+    corriger_fiche: bool = False   # modification par un responsable : déplacer aussi le département dans la fiche STAR
 
 
 def _cle_nom(t: str) -> str:
@@ -386,7 +401,25 @@ async def ajouter_reponse(cid: str, r: Reponse, user: dict = Depends(get_current
 @router.put("/stars/programme/collectes/{cid}/reponses/{rid}")
 async def modifier_reponse(cid: str, rid: str, r: Reponse, user: dict = Depends(get_current_user)):
     c = await _collecte(cid, user)
+    avant = await db.stars_collecte_reponses.find_one({"id": rid, "collecte_id": c["id"]}, {"_id": 0})
+    if not avant:
+        raise HTTPException(status_code=404, detail="Inscription introuvable.")
+    if not r.questions:
+        r.questions = avant.get("questions") or {}
     doc = await _enregistrer(c, r, _auteur(user), rid)
+    ancien, nouveau = avant.get("departement"), doc.get("departement")
+    if ancien != nouveau:
+        await db.stars_collecte_decisions.insert_one({"id": uuid.uuid4().hex, "collecte_id": c["id"], "reponse_id": rid,
+                                                      "nom": doc.get("nom"), "le": _maintenant(), "par": _auteur(user),
+                                                      "action": "changer_departement", "de": ancien, "vers": nouveau,
+                                                      "fiche_corrigee": bool(r.corriger_fiche)})
+        if r.corriger_fiche and doc.get("star_id"):
+            s = await db.stars.find_one({"id": doc["star_id"], "ville": c["ville"]}, {"_id": 0, "id": 1, "departements": 1})
+            if s:
+                depts = [d for d in (s.get("departements") or []) if d != ancien]
+                if nouveau not in depts:
+                    depts.append(nouveau)
+                await db.stars.update_one({"id": s["id"]}, {"$set": {"departements": depts}})
     await synchroniser(c, c)
     return doc
 

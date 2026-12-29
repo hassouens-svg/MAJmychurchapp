@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Download, Loader2, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '../components/AppShell';
-import { Apercu, BadgeEvenement, BadgeStandard, exporterBadgesPdf, usePolicesBadges } from '../components/stars/Badges';
+import { Apercu, BadgeEvenement, BadgePrestige, BadgeStandard, exporterBadgesPdf, usePolicesBadges } from '../components/stars/Badges';
 import { dateLongue, starsApi, useVilleStars } from '../lib/stars';
 
 /**
@@ -107,7 +107,38 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
   const [titre1, setTitre1] = useState('STAR');
   const [titre2, setTitre2] = useState('EN SERVICE');
   const [evenement, setEvenement] = useState('');
+  const [modele, setModele] = useState('classique'); // classique | prestige
+  const [logo, setLogo] = useState('');
+  const [sauve, setSauve] = useState(true);
   const { exclus, basculer, tout, aucun } = useExclusion();
+  const initialiser = (c) => {
+    const b = c?.badge;
+    const nuit = /travers/i.test(c?.titre || '');
+    setTitre1(b?.titre1 || 'STAR'); setTitre2(b ? b.titre2 : 'EN SERVICE');
+    setEvenement(b ? b.evenement : (c?.titre || '').replace(/^planning de service( du| de la| de| des)?\s*/i, ''));
+    setModele(b?.modele || (nuit ? 'prestige' : 'classique'));
+    setLogo(b ? b.logo : (nuit ? '/badges/nuit-de-la-traversee.png' : ''));
+    setSauve(true);
+  };
+  const changer = (f) => (v) => { f(v); setSauve(false); };
+  const enregistrerModele = async () => {
+    try {
+      await starsApi(`/collectes/${id}`, { method: 'PUT', body: { badge: { modele, titre1, titre2, evenement, logo } } });
+      setSauve(true); toast.success('Modèle de badge enregistré pour ce planning.');
+    } catch (e) { toast.error(e.message); }
+  };
+  const choisirLogo = (fichier) => {
+    if (!fichier) return;
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 700 / img.width, 420 / img.height);
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      changer(setLogo)(cv.toDataURL('image/png')); URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => toast.error('Image illisible.');
+    img.src = URL.createObjectURL(fichier);
+  };
   useEffect(() => {
     if (!ville) return;
     starsApi('/collectes', { params: { ville } }).then((d) => {
@@ -115,12 +146,12 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
       if (!planningInitial && d.collectes?.length) setId(d.collectes[0].id);
     }).catch((e) => toast.error(e.message));
   }, [ville, planningInitial]);
-  const charger = () => id && starsApi(`/collectes/${id}/reponses`).then((d) => {
+  const charger = (init) => id && starsApi(`/collectes/${id}/reponses`).then((d) => {
     setData(d);
-    setEvenement((d.collecte?.titre || '').replace(/^planning de service( du| de la| de| des)?\s*/i, ''));
+    if (init) initialiser(d.collecte);
   }).catch((e) => toast.error(e.message));
   const premier = React.useRef(true);
-  useEffect(() => { setData(null); if (!premier.current) setDepts([]); premier.current = false; charger(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setData(null); if (!premier.current) setDepts([]); premier.current = false; charger(true); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const reps = (data?.reponses || []).filter((r) => r.statut !== 'a_valider');
   const parQui = reps.filter((r) => qui === 'tous' || r.badge === 'non');
   const deptsDispo = [...new Set(parQui.map((r) => r.departement))].sort((a, b) => a.localeCompare(b, 'fr'))
@@ -130,7 +161,9 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
     .sort((a, b) => a.departement.localeCompare(b.departement, 'fr') || `${a.prenom}`.localeCompare(`${b.prenom}`, 'fr'))
     .map((r) => ({ cle: r.id, prenom: r.prenom, nom: r.nom_famille, departement: r.departement, libelle: `${r.nom} · ${r.departement}` }));
   const choisis = badges.filter((b) => !exclus.has(b.cle));
-  const rendu = (b, arrondi) => <BadgeEvenement prenom={b.prenom} nom={b.nom} departement={b.departement} titre1={titre1} titre2={titre2} evenement={evenement} arrondi={arrondi} />;
+  const rendu = (b, arrondi) => (modele === 'prestige'
+    ? <BadgePrestige prenom={b.prenom} nom={b.nom} departement={b.departement} titre1={titre1} titre2={titre2} evenement={evenement} logo={logo} arrondi={arrondi} />
+    : <BadgeEvenement prenom={b.prenom} nom={b.nom} departement={b.departement} titre1={titre1} titre2={titre2} evenement={evenement} arrondi={arrondi} />);
   if (!collectes) return <div className="h-64 animate-pulse rounded-xl bg-white" />;
   if (!collectes.length) return <p className="rounded-xl bg-white p-10 text-center text-slate-500">Aucun planning d&apos;événement. Créez-en un dans « Plannings d&apos;événement ».</p>;
   const sans = reps.filter((r) => r.badge === 'non').length;
@@ -149,9 +182,37 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <label className="block text-xs font-medium text-slate-600">Grand titre<input className={`${champ} mt-1 w-full`} value={titre1} onChange={(e) => setTitre1(e.target.value.toUpperCase())} /></label>
-          <label className="block text-xs font-medium text-slate-600">Sous-titre<input className={`${champ} mt-1 w-full`} value={titre2} onChange={(e) => setTitre2(e.target.value.toUpperCase())} /></label>
-          <label className="col-span-2 block text-xs font-medium text-slate-600">Nom de l&apos;événement sur le badge (facultatif)<input className={`${champ} mt-1 w-full`} value={evenement} onChange={(e) => setEvenement(e.target.value)} placeholder="Nuit de la Traversée" data-testid="badges-evenement" /></label>
+          <label className="block text-xs font-medium text-slate-600">Grand titre<input className={`${champ} mt-1 w-full`} value={titre1} onChange={(e) => changer(setTitre1)(e.target.value.toUpperCase())} /></label>
+          <label className="block text-xs font-medium text-slate-600">Sous-titre<input className={`${champ} mt-1 w-full`} value={titre2} onChange={(e) => changer(setTitre2)(e.target.value.toUpperCase())} /></label>
+          <label className="col-span-2 block text-xs font-medium text-slate-600">Nom de l&apos;événement sur le badge (facultatif)<input className={`${champ} mt-1 w-full`} value={evenement} onChange={(e) => changer(setEvenement)(e.target.value)} placeholder="Nuit de la Traversée" data-testid="badges-evenement" /></label>
+        </div>
+        <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-3 lg:col-span-2">
+          <div className="text-xs font-medium text-slate-600">Modèle du badge
+            <div className="mt-1 flex gap-1 rounded-md bg-slate-100 p-1 text-sm">
+              <button type="button" onClick={() => changer(setModele)('classique')} className={onglet(modele === 'classique')} data-testid="modele-classique">Classique (noir)</button>
+              <button type="button" onClick={() => changer(setModele)('prestige')} className={onglet(modele === 'prestige')} data-testid="modele-prestige">Prestige (rouge et or)</button>
+            </div>
+          </div>
+          {modele === 'prestige' && (
+            <div className="flex items-end gap-2 text-xs font-medium text-slate-600">
+              <div>Logo de l&apos;événement
+                <div className="mt-1 flex items-center gap-2">
+                  <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                    {logo ? 'Changer le logo' : 'Choisir une image'}
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => { choisirLogo(e.target.files?.[0]); e.target.value = ''; }} data-testid="badges-logo" />
+                  </label>
+                  {logo && <img src={logo} alt="" className="h-9 rounded bg-rose-900 px-1" />}
+                  {logo && <button type="button" onClick={() => changer(setLogo)('')} className="text-sm text-slate-500 hover:underline">Retirer</button>}
+                  {logo !== '/badges/nuit-de-la-traversee.png' && <button type="button" onClick={() => changer(setLogo)('/badges/nuit-de-la-traversee.png')} className="text-sm text-indigo-700 hover:underline">Logo Nuit de la Traversée</button>}
+                </div>
+              </div>
+            </div>
+          )}
+          <div className="flex-1" />
+          <button type="button" onClick={enregistrerModele} disabled={sauve} data-testid="modele-enregistrer"
+            className="inline-flex h-9 items-center rounded-md border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50">
+            {sauve ? 'Modèle enregistré' : 'Enregistrer ce modèle pour le planning'}
+          </button>
         </div>
       </div>
       {deptsDispo.length > 1 && (
@@ -165,7 +226,7 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={charger} className="text-sm font-medium text-slate-600 hover:underline">Actualiser</button>
+        <button type="button" onClick={() => charger(false)} className="text-sm font-medium text-slate-600 hover:underline">Actualiser</button>
         <button type="button" onClick={tout} className="text-sm font-medium text-indigo-700 hover:underline">Tout sélectionner</button>
         <button type="button" onClick={() => aucun(badges.map((b) => b.cle))} className="text-sm font-medium text-slate-500 hover:underline">Tout désélectionner</button>
         <div className="flex-1" />

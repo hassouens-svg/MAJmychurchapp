@@ -314,12 +314,24 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
   };
   const sauverAjout = async (e) => {
     e.preventDefault();
+    const corps = { departement: ajout.departement, nom: ajout.nom, role: ajout.role, commentaire: ajout.commentaire, moments: ajout.moments || [], badge: ajout.badge || '' };
     try {
-      await starsApi(`/collectes/${c.id}/reponses`, { method: 'POST', body: { departement: ajout.departement, nom: ajout.nom, role: ajout.role, commentaire: ajout.commentaire, moments: ajout.moments || [], badge: ajout.badge || '' } });
-      toast.success('Ajouté au planning.'); setAjout(null); charger();
+      if (ajout.id) {
+        await starsApi(`/collectes/${c.id}/reponses/${ajout.id}`, { method: 'PUT', body: { ...corps, star_id: ajout.star_id || null, corriger_fiche: !!ajout.corriger_fiche } });
+        toast.success(ajout.departement !== ajout.departementInitial ? `Déplacé vers ${ajout.departement}.` : 'Inscription modifiée.');
+      } else {
+        await starsApi(`/collectes/${c.id}/reponses`, { method: 'POST', body: corps });
+        toast.success('Ajouté au planning.');
+      }
+      setAjout(null); charger();
     } catch (err) { toast.error(err.message); }
   };
-  const deptsChoix = c.departements?.length ? c.departements : (data ? [...new Set([...parDept.map(([d]) => d)])] : []);
+  const modifier = (r) => setAjout({ id: r.id, star_id: r.star_id, departement: r.departement, departementInitial: r.departement, nom: r.nom, role: r.role || '',
+    commentaire: r.commentaire || '', moments: r.moments || [], badge: r.badge || '', corriger_fiche: true });
+  const [deptsVille, setDeptsVille] = useState([]);
+  useEffect(() => { starsApi('/contexte', { params: { ville: collecte.ville } }).then((d) => setDeptsVille((d.departements || []).map((x) => x.nom))).catch(() => {}); }, [collecte.ville]);
+  const deptsChoix = c.departements?.length ? c.departements
+    : [...new Set([...deptsVille, ...parDept.map(([d]) => d)])].sort((a, b) => a.localeCompare(b, 'fr'));
 
   return (
     <div>
@@ -428,6 +440,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
                         )}
                         {r.commentaire && <p className="mt-0.5 text-xs italic text-slate-500">« {r.commentaire} »</p>}
                       </div>
+                      <button type="button" onClick={() => modifier(r)} className="rounded p-1 text-slate-400 hover:bg-indigo-50 hover:text-indigo-700" aria-label={`Modifier ${r.nom}`} title="Modifier (département, rôle, badge…)" data-testid="reponse-modifier"><Pencil className="h-4 w-4" /></button>
                       <button type="button" onClick={() => supprimer(r)} className="rounded p-1 text-slate-300 hover:bg-rose-50 hover:text-rose-600" aria-label={`Retirer ${r.nom}`}><Trash2 className="h-4 w-4" /></button>
                     </li>
                   ))}
@@ -445,7 +458,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
 
       <Dialog open={!!ajout} onOpenChange={(o) => !o && setAjout(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Ajouter quelqu&apos;un au planning</DialogTitle><DialogDescription>Pour une personne qui n&apos;a pas pu remplir le lien.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{ajout?.id ? `Modifier l'inscription de ${ajout.nom}` : <>Ajouter quelqu&apos;un au planning</>}</DialogTitle><DialogDescription>{ajout?.id ? 'Changez le département, le rôle, le badge… Le planning de service est mis à jour.' : <>Pour une personne qui n&apos;a pas pu remplir le lien.</>}</DialogDescription></DialogHeader>
           {ajout && (
             <form onSubmit={sauverAjout} className="space-y-3">
               <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Département</span>
@@ -453,7 +466,14 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
                   <select className={champ} value={ajout.departement} onChange={(e) => setAjout({ ...ajout, departement: e.target.value })}>{deptsChoix.map((d) => <option key={d}>{d}</option>)}</select>
                 ) : <input className={champ} value={ajout.departement} onChange={(e) => setAjout({ ...ajout, departement: e.target.value })} />}
               </label>
-              <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Nom</span><input className={champ} value={ajout.nom} onChange={(e) => setAjout({ ...ajout, nom: e.target.value })} required /></label>
+              {ajout.id && ajout.departement !== ajout.departementInitial && ajout.star_id && (
+                <label className="flex items-start gap-2 rounded-md bg-indigo-50 p-2.5 text-sm text-indigo-900">
+                  <input type="checkbox" className="mt-0.5" checked={!!ajout.corriger_fiche} onChange={(e) => setAjout({ ...ajout, corriger_fiche: e.target.checked })} data-testid="corriger-fiche" />
+                  <span>Corriger aussi sa fiche STAR : <b>{ajout.departementInitial}</b> est remplacé par <b>{ajout.departement}</b>.</span>
+                </label>
+              )}
+              {ajout.id ? <p className="text-sm text-slate-700"><span className="text-xs font-medium text-slate-600">Nom :</span> <b>{ajout.nom}</b></p>
+                : <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Nom</span><input className={champ} value={ajout.nom} onChange={(e) => setAjout({ ...ajout, nom: e.target.value })} required /></label>}
               <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Rôle</span><input className={champ} list="roles-ajout" value={ajout.role} onChange={(e) => setAjout({ ...ajout, role: e.target.value })} /></label>
               <datalist id="roles-ajout">{(c.roles || []).map((r) => <option key={r} value={r} />)}</datalist>
               {!!moments.length && (
@@ -469,7 +489,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
                   </select></label>
               )}
               <label className="block space-y-1"><span className="text-xs font-medium text-slate-600">Commentaire</span><input className={champ} value={ajout.commentaire} onChange={(e) => setAjout({ ...ajout, commentaire: e.target.value })} /></label>
-              <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setAjout(null)} className={bouton}>Annuler</button><button type="submit" className="h-9 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white">Ajouter</button></div>
+              <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setAjout(null)} className={bouton}>Annuler</button><button type="submit" className="h-9 rounded-md bg-indigo-600 px-4 text-sm font-semibold text-white" data-testid="ajout-enregistrer">{ajout.id ? 'Enregistrer' : 'Ajouter'}</button></div>
             </form>
           )}
         </DialogContent>

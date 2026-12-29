@@ -108,6 +108,66 @@ export function BadgeEvenement({ prenom, nom, departement, titre1 = 'STAR', titr
   );
 }
 
+/** Badge d'événement « Prestige » : rouge à rayons, or, logo de l'événement (ex. Nuit de la Traversée). */
+const OR_TEXTE = { background: 'linear-gradient(180deg, #fff3c9 0%, #f0cd7a 38%, #c8912f 62%, #f5d98f 100%)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' };
+const LOGO_NET = '/badges/logo-icc-dijon-net.png';
+
+function PlaqueOrnee({ texte }) {
+  const t = (texte || '').toUpperCase();
+  const taille = t.length > 14 ? 30 : t.length > 10 ? 36 : 46;
+  return (
+    <div style={{ position: 'relative', width: 440, height: 176 }}>
+      <svg width="440" height="176" viewBox="0 0 440 176" style={{ position: 'absolute', inset: 0 }}>
+        <defs>
+          <linearGradient id="pl-or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f7dc93" /><stop offset=".45" stopColor="#c8912f" /><stop offset=".7" stopColor="#f3d384" /><stop offset="1" stopColor="#a8701e" /></linearGradient>
+          <linearGradient id="pl-fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a0710" /><stop offset="1" stopColor="#24040a" /></linearGradient>
+        </defs>
+        <path d="M30 6 H410 Q412 26 434 28 V148 Q412 150 410 170 H30 Q28 150 6 148 V28 Q28 26 30 6 Z" fill="url(#pl-fond)" stroke="url(#pl-or)" strokeWidth="5" />
+        <path d="M40 18 H400 Q402 34 420 37 V139 Q402 142 400 158 H40 Q38 142 20 139 V37 Q38 34 40 18 Z" fill="none" stroke="url(#pl-or)" strokeWidth="1.6" opacity=".85" />
+      </svg>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 40px' }}>
+        <span style={{ fontFamily: CINZEL, fontWeight: 700, fontSize: taille, letterSpacing: 3, textAlign: 'center', lineHeight: 1.1, ...OR_TEXTE }}>{t}</span>
+      </div>
+    </div>
+  );
+}
+
+export function BadgePrestige({ prenom, nom, departement, titre1 = 'STAR', titre2 = 'EN SERVICE', evenement = '', logo = '', arrondi = true }) {
+  const points = [[118, 425], [716, 170], [500, 84], [765, 622], [58, 820], [665, 988], [210, 1180], [770, 1250]];
+  return (
+    <div style={{ ...base, borderRadius: arrondi ? 34 : 0,
+      background: 'repeating-conic-gradient(from 0deg at 50% 36%, rgba(255,200,200,.055) 0deg 3deg, rgba(255,200,200,0) 3deg 10deg), radial-gradient(75% 55% at 50% 36%, #8f1222 0%, #6a0a18 45%, #3d040c 100%)' }}>
+      {points.map(([x, y], i) => <i key={i} style={{ position: 'absolute', left: x * LARGEUR / 832, top: y * HAUTEUR / 1416, width: 7, height: 7, borderRadius: '50%', background: '#e9c27a', opacity: 0.55, boxShadow: '0 0 8px #e9c27a' }} />)}
+      <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '34px 34px 30px' }}>
+        <img src={LOGO_NET} alt="" style={{ height: 112 }} />
+        {logo
+          ? <img src={logo} alt="" style={{ marginTop: 22, maxWidth: 360, maxHeight: 210, objectFit: 'contain', filter: 'drop-shadow(0 6px 14px rgba(0,0,0,.45))' }} />
+          : evenement && <p style={{ marginTop: 26, fontFamily: CORMORANT, fontStyle: 'italic', fontWeight: 600, fontSize: 52, lineHeight: 1.05, textAlign: 'center', ...OR_TEXTE }}>{evenement}</p>}
+        <div style={{ marginTop: logo || evenement ? 18 : 60, textAlign: 'center', fontFamily: CINZEL, fontWeight: 700, filter: 'drop-shadow(0 4px 8px rgba(0,0,0,.45))' }}>
+          <span style={{ display: 'block', lineHeight: 1.05, fontSize: titre1.length > 6 ? 76 : 104, letterSpacing: 4, ...OR_TEXTE }}>{titre1}</span>
+          {titre2 && <span style={{ display: 'block', lineHeight: 1.05, fontSize: titre2.length > 12 ? 44 : 58, letterSpacing: 2, marginTop: 4, ...OR_TEXTE }}>{titre2}</span>}
+        </div>
+        <div style={{ marginTop: 14 }}><Ornement couleur="#e2b45e" /></div>
+        <div style={{ marginTop: 16 }}><PlaqueOrnee texte={departement} /></div>
+        <div style={{ marginTop: 'auto', width: '100%', borderRadius: 26, padding: 5, background: 'linear-gradient(135deg, #f7dc93, #b8802a 45%, #f3d384 70%, #9c681c)', boxShadow: '0 10px 26px rgba(0,0,0,.5)' }}>
+          <div style={{ borderRadius: 21, background: '#fff', minHeight: 140, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '10px 16px', color: '#2a070d' }}>
+            {prenom || nom ? (
+              <>
+                <span style={{ fontFamily: CINZEL, fontWeight: 700, fontSize: (prenom || '').length > 12 ? 38 : 48, letterSpacing: 2, lineHeight: 1.05, textAlign: 'center' }}>{prenom}</span>
+                {nom && <span style={{ fontFamily: CORMORANT, fontWeight: 600, fontSize: 30, letterSpacing: 4, textTransform: 'uppercase', color: '#8f1222', marginTop: 4, lineHeight: 1.05, textAlign: 'center' }}>{nom}</span>}
+              </>
+            ) : null}
+          </div>
+        </div>
+        <div style={{ marginTop: 16, width: 230, height: 2, background: 'linear-gradient(90deg, rgba(226,180,94,0), #e2b45e, rgba(226,180,94,0))' }} />
+        <p style={{ marginTop: 12, fontFamily: CINZEL, fontWeight: 700, fontSize: 19, letterSpacing: .5, color: '#f0d08a', textAlign: 'center', whiteSpace: 'nowrap' }}>
+          Serviteur Travaillant Activement pour le Royaume
+        </p>
+      </div>
+    </div>
+  );
+}
+
 /** Badge standard : bleu roi, étoile argent et or, inspiré de l'affiche « Camp des S.T.A.R. ». */
 const MONT = "'Montserrat', 'Arial Black', Arial, sans-serif";
 
