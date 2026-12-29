@@ -28,6 +28,7 @@ const MatriceFormulairePage = lazy(() => import('./pages/MatriceFormulairePage')
 const MatriceGestionPage = lazy(() => import('./pages/MatriceGestionPage'));
 const StarsPlanningPage = lazy(() => import('./pages/StarsPlanningPage'));
 const StarsAgendaPage = lazy(() => import('./pages/StarsAgendaPage'));
+const StarsBadgesPage = lazy(() => import('./pages/StarsBadgesPage'));
 const StarsTableauDeBordPage = lazy(() => import('./pages/StarsTableauDeBordPage'));
 const StarsPlanningsEvenementsPage = lazy(() => import('./pages/StarsPlanningsEvenementsPage'));
 const PlanningStarsPublicPage = lazy(() => import('./pages/PlanningStarsPublicPage'));
@@ -182,6 +183,7 @@ function App() {
           <Route path="/ministere-stars/agenda" element={<StarsAgendaPage />} />
           <Route path="/ministere-stars/plannings-evenements" element={<StarsPlanningsEvenementsPage />} />
           <Route path="/planning-stars/:jeton" element={<PlanningStarsPublicPage />} />
+          <Route path="/ministere-stars/badges" element={<StarsBadgesPage />} />
           <Route path="/ministere-stars/tableau-de-bord" element={<StarsTableauDeBordPage />} />
           <Route path="/ministere-stars/dashboard" element={<MinistereStarsDashboardPage />} />
           <Route path="/ministere-stars/:ville" element={<MinistereStarsDashboardPage />} />

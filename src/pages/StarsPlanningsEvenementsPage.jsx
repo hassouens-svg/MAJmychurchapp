@@ -347,6 +347,7 @@ function VueGenerale({ collecte, onRetour, onModifier }) {
           <span><BadgeCheck className="mr-1.5 inline h-4 w-4" />{sansBadge.length
             ? <><b>{sansBadge.length} badge{sansBadge.length > 1 ? 's' : ''} à préparer</b> : {sansBadge.slice(0, 6).map((r) => r.nom).join(', ')}{sansBadge.length > 6 ? '…' : ''}</>
             : 'Tous les inscrits ont leur badge de service.'}</span>
+          {!!sansBadge.length && <button type="button" onClick={() => navigate(`/ministere-stars/badges?ville=${encodeURIComponent(c.ville)}&onglet=evenement&planning=${c.id}`)} className="inline-flex items-center gap-1.5 font-semibold underline" data-testid="badges-imprimer"><BadgeCheck className="h-4 w-4" />Imprimer les badges</button>}
           {!!sansBadge.length && <button type="button" onClick={pdfBadges} className="inline-flex items-center gap-1.5 font-semibold underline" data-testid="badges-pdf"><Download className="h-4 w-4" />Liste des badges (PDF)</button>}
         </div>
       )}

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  CalendarDays, ClipboardList, Eye, Layers, Link2, Pencil, RotateCcw, Search, Star, Trash2, UserCheck, Users,
+  BadgeCheck, CalendarDays, ClipboardList, Eye, Layers, Link2, Pencil, RotateCcw, Search, Star, Trash2, UserCheck, Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '../components/AppShell';
@@ -113,6 +113,7 @@ export default function StarsTableauDeBordPage() {
           <button type="button" onClick={() => navigate(`/ministere-stars/planning${q}`)} className={bouton}><ClipboardList className="h-4 w-4" />Planning de service</button>
           <button type="button" onClick={() => navigate(`/ministere-stars/agenda${q}`)} className={bouton}><CalendarDays className="h-4 w-4" />Agenda annuel</button>
           <button type="button" onClick={() => navigate(`/ministere-stars/plannings-evenements${q}`)} className={bouton}><Link2 className="h-4 w-4" />Plannings d&apos;événement (lien)</button>
+          <button type="button" onClick={() => navigate(`/ministere-stars/badges${q}`)} className={bouton} data-testid="tdb-badges"><BadgeCheck className="h-4 w-4" />Badges STARS</button>
         </div>
 
         {!ctx ? <div className="h-64 animate-pulse rounded-xl bg-white" /> : (

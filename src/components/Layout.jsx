@@ -3,7 +3,7 @@ import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { logout, getUser, getNotifications, markNotificationRead } from '../utils/api';
 import { Button } from './ui/button';
 import {
-  Home, Users, UserPlus, MapPin, BarChart3, ClipboardList, LogOut, UserX, TrendingUp, Heart, Shield, Bell,
+  Home, BadgeCheck, Users, UserPlus, MapPin, BarChart3, ClipboardList, LogOut, UserX, TrendingUp, Heart, Shield, Bell,
   Database, ArrowLeft, Menu, LayoutGrid, Church, Map as MapIcon, Contact, Sparkles, Activity, ScrollText, UploadCloud, Mail, CalendarDays,
 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -96,6 +96,7 @@ const MODULES_VILLE = [
   { module: 'ministere-stars', test: /^\/(ministere-stars|select-ville-stars)/, section: 'Ministère des STARS', items: (c) => [
     { path: `/ministere-stars/tableau-de-bord?ville=${c}`, label: 'Tableau de bord STARS', icon: LayoutGrid },
     { path: `/ministere-stars/dashboard?ville=${c}`, label: 'Détail des STARS', icon: Users },
+    { path: `/ministere-stars/badges?ville=${c}`, label: 'Badges STARS', icon: BadgeCheck },
     { path: `/ministere-stars/planning?ville=${c}`, label: 'Planning de service', icon: Church },
     { path: `/ministere-stars/agenda?ville=${c}`, label: 'Agenda annuel', icon: BarChart3 },
     { path: `/ministere-stars/plannings-evenements?ville=${c}`, label: "Plannings d'événement", icon: ClipboardList },
