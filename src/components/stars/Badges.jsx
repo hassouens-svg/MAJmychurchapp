@@ -108,33 +108,97 @@ export function BadgeEvenement({ prenom, nom, departement, titre1 = 'STAR', titr
   );
 }
 
-/** Badge standard : bleu nuit, tous les départements de la STAR. */
-export function BadgeStandard({ prenom, nom, departements = [], ville = '', arrondi = true }) {
-  const or = '#d9bd7a';
-  const bleuClair = '#9cc7ff';
-  const depts = departements.slice(0, 4);
-  const taille = depts.length > 2 ? 22 : 26;
+/** Badge standard : bleu roi, étoile argent et or, inspiré de l'affiche « Camp des S.T.A.R. ». */
+const MONT = "'Montserrat', 'Arial Black', Arial, sans-serif";
+
+function FondArches() {
+  // motif d'arches très discret, comme le fond de l'affiche
+  const arches = [];
+  for (let y = -40; y < HAUTEUR; y += 92) {
+    for (let x = (y / 92) % 2 ? -46 : 0; x < LARGEUR + 92; x += 92) {
+      arches.push(<path key={`${x}-${y}`} d={`M${x} ${y + 92} Q${x} ${y} ${x + 46} ${y} Q${x + 92} ${y} ${x + 92} ${y + 92}`} />);
+    }
+  }
+  return <svg width={LARGEUR} height={HAUTEUR} style={{ position: 'absolute', inset: 0 }} fill="none" stroke="#ffffff" strokeOpacity=".05" strokeWidth="1.2">{arches}</svg>;
+}
+
+function TitreStar() {
+  // Étoile argent et or en arrière-plan, lettres S.T.A.R. métallisées, étoile dorée à la place du A
   return (
-    <div style={{ ...base, borderRadius: arrondi ? 34 : 0,
-      background: 'radial-gradient(110% 65% at 50% -8%, rgba(56,120,220,.55), rgba(56,120,220,0) 62%), radial-gradient(90% 55% at 50% 112%, rgba(30,80,170,.6), rgba(30,80,170,0) 60%), linear-gradient(180deg, #0a1a3f 0%, #071230 55%, #050c22 100%)' }}>
-      <Cadre or={or} />
-      <div style={colonne}>
-        <img src={LOGO} alt="" crossOrigin="anonymous" style={{ height: 150 }} />
-        <div style={{ marginTop: 26, textAlign: 'center', fontFamily: CINZEL, fontWeight: 700, lineHeight: 1 }}>
-          <span style={{ display: 'block', lineHeight: '120px', height: 120, fontSize: 120, letterSpacing: 18, paddingLeft: 18, color: '#fff' }}>STAR</span>
-          <span style={{ display: 'block', lineHeight: '28px', height: 28, fontSize: 23, letterSpacing: 6, paddingLeft: 6, marginTop: 16, color: bleuClair, fontWeight: 700, whiteSpace: 'nowrap' }}>MINISTÈRE DES STARS</span>
-        </div>
-        <div style={{ marginTop: 22 }}><Ornement couleur={or} /></div>
-        <div style={{ marginTop: 22, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10, maxWidth: 470 }}>
+    <svg width="560" height="342" viewBox="0 0 540 330" style={{ display: 'block' }}>
+      <defs>
+        <linearGradient id="bs-argent" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" /><stop offset=".45" stopColor="#e6ebf3" /><stop offset=".55" stopColor="#a9b3c4" /><stop offset="1" stopColor="#eef2f8" />
+        </linearGradient>
+        <linearGradient id="bs-or" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff1c4" /><stop offset=".45" stopColor="#e2b85a" /><stop offset=".6" stopColor="#b07d28" /><stop offset="1" stopColor="#f0cf7c" />
+        </linearGradient>
+        <linearGradient id="bs-trait" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#f6d488" stopOpacity="0" /><stop offset=".35" stopColor="#f6d488" /><stop offset="1" stopColor="#f6d488" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id="bs-eclat"><stop offset="0" stopColor="#fff6d8" /><stop offset=".25" stopColor="#ffd77a" stopOpacity=".8" /><stop offset="1" stopColor="#ffd77a" stopOpacity="0" /></radialGradient>
+      </defs>
+      {/* grande étoile en contour argent, liseré or */}
+      <g transform="translate(40 10)">
+        <path d="M150 0 L188 112 L306 112 L210 180 L246 292 L150 224 L54 292 L90 180 L-6 112 L112 112 Z" fill="none" stroke="url(#bs-argent)" strokeWidth="16" strokeLinejoin="miter" opacity=".95" />
+        <path d="M150 26 L180 122 L282 122 L200 180 L230 270 L150 214 L70 270 L100 180 L18 122 L120 122 Z" fill="none" stroke="url(#bs-or)" strokeWidth="4" opacity=".9" />
+      </g>
+      {/* traînée lumineuse */}
+      <path d="M20 132 L520 118" stroke="url(#bs-trait)" strokeWidth="3" />
+      <circle cx="78" cy="130" r="34" fill="url(#bs-eclat)" />
+      {/* S.T.A.R. */}
+      <g fontFamily={MONT} fontWeight="900" fontSize="112" textAnchor="middle" stroke="#0b1f63" strokeWidth="3" paintOrder="stroke">
+        <text x="62" y="262" fill="url(#bs-argent)">S</text>
+        <text x="122" y="262" fill="url(#bs-argent)">.</text>
+        <text x="176" y="262" fill="url(#bs-argent)">T</text>
+        <text x="236" y="262" fill="url(#bs-argent)">.</text>
+        {/* étoile dorée à la place du A */}
+        <path transform="translate(302 196) scale(.36) translate(-150 -150)" d="M150 0 L188 112 L306 112 L210 180 L246 292 L150 224 L54 292 L90 180 L-6 112 L112 112 Z" fill="url(#bs-or)" stroke="#6b4a12" strokeWidth="4" />
+        <text x="368" y="262" fill="url(#bs-argent)">.</text>
+        <text x="434" y="262" fill="url(#bs-argent)">R</text>
+        <text x="496" y="262" fill="url(#bs-argent)">.</text>
+      </g>
+      <text x="270" y="318" textAnchor="middle" fontFamily={MONT} fontWeight="900" fontSize="40" letterSpacing="10" fill="url(#bs-or)" stroke="#0b1f63" strokeWidth="1.5" paintOrder="stroke">MINISTÈRE</text>
+    </svg>
+  );
+}
+
+export function BadgeStandard({ prenom, nom, departements = [], ville = '', arrondi = true }) {
+  const or = '#e7c271';
+  const depts = departements.slice(0, 4);
+  const taille = depts.length > 2 ? 22 : 28;
+  const tPrenom = (prenom || '').length > 12 ? 44 : 58;
+  return (
+    <div style={{ ...base, borderRadius: arrondi ? 34 : 0, fontFamily: MONT,
+      background: 'radial-gradient(80% 45% at 50% 30%, #2453d6 0%, rgba(36,83,214,0) 70%), linear-gradient(180deg, #1a3fb4 0%, #102c8f 50%, #0b1f6b 100%)' }}>
+      <FondArches />
+      <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '46px 30px 40px' }}>
+        <img src={LOGO} alt="" crossOrigin="anonymous" style={{ height: 130 }} />
+        <div style={{ marginTop: 10 }}><TitreStar /></div>
+        {/* Départements */}
+        <div style={{ marginTop: 34, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10, maxWidth: 500 }}>
           {(depts.length ? depts : ['—']).map((d) => (
-            <span key={d} style={{ padding: '9px 20px', borderRadius: 999, border: `1.5px solid ${or}`, background: 'rgba(255,255,255,.06)',
-              fontFamily: CINZEL, fontWeight: 700, fontSize: taille, letterSpacing: 2, color: '#fff', textAlign: 'center' }}>{d.toUpperCase()}</span>
+            <span key={d} style={{ padding: '10px 22px', borderRadius: 999, background: 'linear-gradient(180deg, #f6dd9a, #c99a42)', color: '#0b1f6b',
+              fontWeight: 800, fontSize: taille, letterSpacing: 1, textAlign: 'center', boxShadow: '0 4px 12px rgba(0,0,0,.35)' }}>{d.toUpperCase()}</span>
           ))}
-          {departements.length > 4 && <span style={{ fontFamily: CORMORANT, fontSize: 24, color: bleuClair, alignSelf: 'center' }}>+{departements.length - 4}</span>}
+          {departements.length > 4 && <span style={{ fontWeight: 700, fontSize: 22, color: '#fff', alignSelf: 'center' }}>+{departements.length - 4}</span>}
         </div>
-        <div style={{ marginTop: 'auto', width: '100%' }}><CadreNom prenom={prenom} nom={nom} or={or} accent="#173f8a" /></div>
-        {ville && <p style={{ marginTop: 14, fontFamily: CINZEL, fontSize: 20, letterSpacing: 6, color: bleuClair }}>{ville.toUpperCase()}</p>}
-        <Devise or={or} texte="#dfe7f5" />
+        {/* Cadre du nom, comme le cadre « Rediffusion » de l'affiche */}
+        <div style={{ marginTop: 'auto', width: '100%', borderRadius: 26, padding: 3, background: 'linear-gradient(135deg, #f7dd98, #b8862f 40%, #f3d58a 70%, #a8761f)', boxShadow: '0 0 26px rgba(247,213,140,.35)' }}>
+          <div style={{ borderRadius: 23, background: 'linear-gradient(180deg, #16379f, #0c2271)', border: '1px solid rgba(255,255,255,.18)', minHeight: 190,
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '14px 18px' }}>
+            {prenom || nom ? (
+              <>
+                <span style={{ fontWeight: 800, fontSize: tPrenom, color: '#fff', lineHeight: 1.1, textAlign: 'center' }}>{prenom}</span>
+                {nom && <span style={{ fontWeight: 800, fontSize: 34, letterSpacing: 3, color: or, textTransform: 'uppercase', lineHeight: 1.15, marginTop: 4, textAlign: 'center' }}>{nom}</span>}
+              </>
+            ) : <span style={{ width: '72%', borderBottom: '2px dashed rgba(255,255,255,.35)', height: 50 }} />}
+          </div>
+        </div>
+        <p style={{ marginTop: 18, fontWeight: 600, fontSize: 19, color: '#dfe7ff', textAlign: 'center', lineHeight: 1.35 }}>
+          <b style={{ color: or, fontWeight: 900 }}>S</b>erviteur <b style={{ color: or, fontWeight: 900 }}>T</b>ravaillant <b style={{ color: or, fontWeight: 900 }}>A</b>ctivement pour le <b style={{ color: or, fontWeight: 900 }}>R</b>oyaume
+          {ville && <><br /><span style={{ fontWeight: 800, letterSpacing: 5, fontSize: 16, color: '#9fb6ff' }}>ICC {ville.toUpperCase()}</span></>}
+        </p>
       </div>
     </div>
   );
@@ -156,7 +220,7 @@ export function Apercu({ echelle = 0.32, children, choisi = true, onClick, titre
  * 6 badges par page (3 × 2), 60 × 102 mm, avec traits de coupe légers.
  */
 export async function exporterBadgesPdf(conteneur, fichier, onProgres) {
-  await Promise.all(['700 40px Cinzel', '500 40px Cinzel', '600 30px "Cormorant Garamond"', 'italic 500 26px "Cormorant Garamond"']
+  await Promise.all(['900 40px Montserrat', '800 40px Montserrat', '600 20px Montserrat', '700 40px Cinzel', '500 40px Cinzel', '600 30px "Cormorant Garamond"', 'italic 500 26px "Cormorant Garamond"']
     .map((f) => document.fonts?.load(f).catch(() => null)));
   await document.fonts?.ready;
   const elements = [...conteneur.querySelectorAll('[data-badge]')];
