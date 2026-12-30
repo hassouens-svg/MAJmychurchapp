@@ -114,10 +114,10 @@ const LOGO_NET = '/badges/logo-icc-dijon-net.png';
 
 function PlaqueOrnee({ texte }) {
   const t = (texte || '').toUpperCase();
-  const taille = t.length > 14 ? 30 : t.length > 10 ? 36 : 46;
+  const taille = t.length > 14 ? 24 : t.length > 10 ? 28 : 34;
   return (
-    <div style={{ position: 'relative', width: 440, height: 176 }}>
-      <svg width="440" height="176" viewBox="0 0 440 176" style={{ position: 'absolute', inset: 0 }}>
+    <div style={{ position: 'relative', width: 330, height: 124 }}>
+      <svg width="330" height="124" viewBox="0 0 440 176" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0 }}>
         <defs>
           <linearGradient id="pl-or" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f7dc93" /><stop offset=".45" stopColor="#c8912f" /><stop offset=".7" stopColor="#f3d384" /><stop offset="1" stopColor="#a8701e" /></linearGradient>
           <linearGradient id="pl-fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a0710" /><stop offset="1" stopColor="#24040a" /></linearGradient>
@@ -125,8 +125,8 @@ function PlaqueOrnee({ texte }) {
         <path d="M30 6 H410 Q412 26 434 28 V148 Q412 150 410 170 H30 Q28 150 6 148 V28 Q28 26 30 6 Z" fill="url(#pl-fond)" stroke="url(#pl-or)" strokeWidth="5" />
         <path d="M40 18 H400 Q402 34 420 37 V139 Q402 142 400 158 H40 Q38 142 20 139 V37 Q38 34 40 18 Z" fill="none" stroke="url(#pl-or)" strokeWidth="1.6" opacity=".85" />
       </svg>
-      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 40px' }}>
-        <span style={{ fontFamily: CINZEL, fontWeight: 700, fontSize: taille, letterSpacing: 3, textAlign: 'center', lineHeight: 1.1, ...OR_TEXTE }}>{t}</span>
+      <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 30px' }}>
+        <span style={{ fontFamily: CINZEL, fontWeight: 700, fontSize: taille, letterSpacing: 2.5, textAlign: 'center', lineHeight: 1.1, ...OR_TEXTE }}>{t}</span>
       </div>
     </div>
   );
@@ -136,8 +136,8 @@ export function BadgePrestige({ prenom, nom, departement, titre1 = 'STAR', titre
   const points = [[118, 425], [716, 170], [500, 84], [765, 622], [58, 820], [665, 988], [210, 1180], [770, 1250]];
   return (
     <div style={{ ...base, borderRadius: arrondi ? 34 : 0,
-      background: 'repeating-conic-gradient(from 0deg at 50% 36%, rgba(255,200,200,.055) 0deg 3deg, rgba(255,200,200,0) 3deg 10deg), radial-gradient(75% 55% at 50% 36%, #8f1222 0%, #6a0a18 45%, #3d040c 100%)' }}>
-      {points.map(([x, y], i) => <i key={i} style={{ position: 'absolute', left: x * LARGEUR / 832, top: y * HAUTEUR / 1416, width: 7, height: 7, borderRadius: '50%', background: '#e9c27a', opacity: 0.55, boxShadow: '0 0 8px #e9c27a' }} />)}
+      background: 'radial-gradient(38% 26% at 100% 0%, rgba(150,18,28,.85), rgba(150,18,28,0) 100%), radial-gradient(40% 24% at 0% 100%, rgba(150,18,28,.8), rgba(150,18,28,0) 100%), radial-gradient(30% 20% at 100% 100%, rgba(120,14,22,.55), rgba(120,14,22,0) 100%), radial-gradient(30% 18% at 0% 0%, rgba(120,14,22,.4), rgba(120,14,22,0) 100%), linear-gradient(135deg, rgba(255,255,255,0) 55%, rgba(255,255,255,.035) 55%, rgba(255,255,255,0) 75%), #070607' }}>
+      {points.map(([x, y], i) => <i key={i} style={{ position: 'absolute', left: x * LARGEUR / 832, top: y * HAUTEUR / 1416, width: 7, height: 7, borderRadius: '50%', background: '#e9c27a', opacity: 0.35, boxShadow: '0 0 6px #e9c27a' }} />)}
       <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '34px 34px 30px' }}>
         <img src={LOGO_NET} alt="" style={{ height: 112 }} />
         {logo
