@@ -16,6 +16,7 @@ import contextvars
 import copy
 import json
 import os
+import time
 import uuid
 from datetime import date, datetime
 from types import SimpleNamespace
@@ -127,6 +128,20 @@ def sortir_espace(token):
 
 def _est_autre_espace(table: str) -> bool:
     return table.startswith('hyper__') or (table.startswith('e_') and '__' in table)
+
+
+# Registre de l'espace Hyper Admin (églises, réglages) : lu à chaque requête pour savoir quelle église est servie.
+# Il est gardé quelques secondes en mémoire de l'instance ; toute écriture faite ici le rafraîchit aussitôt.
+_TABLES_REGISTRE = ('hyper__eglises', 'hyper__parametres')
+_REGISTRE_TTL = 15.0
+_registre_cache: dict = {}
+
+
+def _registre_lire(table):
+    e = _registre_cache.get(table)
+    if e and time.monotonic() - e[0] < _REGISTRE_TTL:
+        return e[1]
+    return None
 
 
 def start_request_cache():
@@ -261,6 +276,12 @@ class Collection:
         return _espace.get() + self.name
 
     async def _load(self, filt):
+        if self._t in _TABLES_REGISTRE:
+            rows = _registre_lire(self._t)
+            if rows is None:
+                rows = await self._store.backend.find(self._t, {})
+                _registre_cache[self._t] = (time.monotonic(), rows)
+            return rows
         cache = _request_cache.get()
         if cache is None:
             return await self._store.backend.find(self._t, _pushdown(filt))
@@ -274,17 +295,31 @@ class Collection:
         return await self._store.backend.find(self._t, _pushdown(filt))
 
     def _invalidate(self):
+        _registre_cache.pop(self._t, None)
         cache = _request_cache.get()
         if cache is not None:
             cache['full'].pop(self._t, None)
 
+    def _reporter(self, upserts, deletes):
+        """Écrit aussi dans la copie gardée pour la requête : les lectures suivantes évitent un aller-retour."""
+        _registre_cache.pop(self._t, None)
+        cache = _request_cache.get()
+        if cache is None or self._t not in cache['full']:
+            return
+        lignes = {rid: d for rid, d in cache['full'][self._t]}
+        for rid, d in upserts:
+            lignes[rid] = json.loads(json.dumps(d))
+        for rid in deletes:
+            lignes.pop(rid, None)
+        cache['full'][self._t] = [[rid, lignes[rid]] for rid in sorted(lignes)]
+
     async def _apply(self, work: _Work):
-        self._invalidate()
         upserts, deletes = work.changes()
         if upserts:
             await self._store.backend.upsert(self._t, upserts)
         if deletes:
             await self._store.backend.delete(self._t, deletes)
+        self._reporter(upserts, deletes)
 
     # lecture
     def find(self, filter=None, projection=None, **kwargs):
@@ -314,8 +349,9 @@ class Collection:
     async def insert_one(self, document, **kwargs):
         rid = _new_id(document)
         document['_id'] = rid  # comme Motor, le document reçoit son _id
-        self._invalidate()
-        await self._store.backend.upsert(self._t, [[rid, _to_json(document)]])
+        ligne = [rid, _to_json(document)]
+        await self._store.backend.upsert(self._t, [ligne])
+        self._reporter([ligne], [])
         return SimpleNamespace(inserted_id=rid, acknowledged=True)
 
     async def insert_many(self, documents, **kwargs):
@@ -325,9 +361,9 @@ class Collection:
             d['_id'] = rid
             ids.append(rid)
             rows.append([rid, _to_json(d)])
-        self._invalidate()
         if rows:
             await self._store.backend.upsert(self._t, rows)
+        self._reporter(rows, [])
         return SimpleNamespace(inserted_ids=ids, acknowledged=True)
 
     async def _write(self, method, filter, *args, **kwargs):
@@ -365,6 +401,7 @@ class Collection:
         rows = await self._load({})
         if rows:
             await self._store.backend.delete(self._t, [r[0] for r in rows])
+        self._invalidate()
 
 
 class DocumentStore:

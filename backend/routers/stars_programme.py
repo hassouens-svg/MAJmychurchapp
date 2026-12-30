@@ -11,6 +11,7 @@ Tout est rattaché à une ville :
 
 Accès ville : la ville est imposée par la connexion.
 """
+import asyncio
 import uuid
 from datetime import date, datetime, timezone
 from typing import List, Optional
@@ -73,18 +74,23 @@ async def departements_masques(ville: str) -> set:
 async def contexte(ville: Optional[str] = None, user: dict = Depends(get_current_user)):
     """Départements, STARS et réglages d'une ville : tout ce qu'il faut pour les écrans planning et agenda."""
     v = _ville(user, ville)
-    stars = await db.stars.find({"ville": v}, {"_id": 0, "id": 1, "prenom": 1, "nom": 1, "departements": 1, "statut": 1}).to_list(None)
-    parametres = await db.stars_parametres.find({"ville": v}, {"_id": 0}).to_list(None)
-    custom = await db.stars_departements_custom.find({}, {"_id": 0, "nom": 1}).to_list(None)
-    agenda_depts = {d.get("departement") for d in await db.star_agendas.find({"ville": v}, {"_id": 0, "departement": 1}).to_list(None)}
-    service_depts = {d.get("departement") for d in await db.stars_services.find({"ville": v}, {"_id": 0, "departement": 1}).to_list(None)}
+    # Lectures indépendantes faites en même temps (une seule attente réseau au lieu de six)
+    stars, parametres, custom, agendas, services, masques = await asyncio.gather(
+        db.stars.find({"ville": v}, {"_id": 0, "id": 1, "prenom": 1, "nom": 1, "departements": 1, "statut": 1}).to_list(None),
+        db.stars_parametres.find({"ville": v}, {"_id": 0}).to_list(None),
+        db.stars_departements_custom.find({}, {"_id": 0, "nom": 1}).to_list(None),
+        db.star_agendas.find({"ville": v}, {"_id": 0, "departement": 1}).to_list(None),
+        db.stars_services.find({"ville": v}, {"_id": 0, "departement": 1}).to_list(None),
+        departements_masques(v),
+    )
+    agenda_depts = {d.get("departement") for d in agendas}
+    service_depts = {d.get("departement") for d in services}
 
     effectifs = {}
     for s in stars:
         for d in s.get("departements") or []:
             effectifs[d] = effectifs.get(d, 0) + 1
     noms = set(DEPARTEMENTS_BASE) | set(effectifs) | {c.get("nom") for c in custom} | agenda_depts | service_depts
-    masques = await departements_masques(v)
     departements = sorted(
         ({"nom": n, "effectif": effectifs.get(n, 0)} for n in noms if n and not n.startswith("EJP") and n not in masques),
         key=lambda d: (-d["effectif"], d["nom"].lower()),

@@ -7,6 +7,7 @@ son rôle et un commentaire. Le tableau de bord STARS affiche le planning comple
 
 Nouvelles collections uniquement : « stars_collectes » (les plannings) et « stars_collecte_reponses » (les inscriptions).
 """
+import asyncio
 import secrets
 import uuid
 from datetime import datetime, timezone
@@ -82,12 +83,13 @@ def _valeurs_questions(c: dict, valeurs: Optional[dict], verifier: bool) -> dict
 
 async def _departements_ville(ville: str) -> List[str]:
     """Départements connus pour la ville (base, STARS recensées, départements ajoutés)."""
-    stars = await db.stars.find({"ville": ville}, {"_id": 0, "departements": 1}).to_list(None)
-    custom = await db.stars_departements_custom.find({}, {"_id": 0, "nom": 1}).to_list(None)
+    stars, custom, masques = await asyncio.gather(
+        db.stars.find({"ville": ville}, {"_id": 0, "departements": 1}).to_list(None),
+        db.stars_departements_custom.find({}, {"_id": 0, "nom": 1}).to_list(None),
+        departements_masques(ville))
     noms = set(DEPARTEMENTS_BASE) | {c.get("nom") for c in custom}
     for s in stars:
         noms |= set(s.get("departements") or [])
-    masques = await departements_masques(ville)
     return sorted((n for n in noms if n and not n.startswith("EJP") and n not in masques), key=str.lower)
 
 
@@ -138,7 +140,7 @@ class MajCollecte(BaseModel):
 @router.get("/stars/programme/collectes")
 async def lister(ville: Optional[str] = None, user: dict = Depends(get_current_user)):
     v = _ville(user, ville)
-    collectes = await db.stars_collectes.find({"ville": v}, {"_id": 0}).to_list(None)
+    collectes, depts = await asyncio.gather(db.stars_collectes.find({"ville": v}, {"_id": 0}).to_list(None), _departements_ville(v))
     reps = await db.stars_collecte_reponses.find({"collecte_id": {"$in": [c["id"] for c in collectes]}},
                                                  {"_id": 0, "collecte_id": 1, "badge": 1, "statut": 1}).to_list(None) if collectes else []
     nb, sans, conf = {}, {}, {}
@@ -154,7 +156,7 @@ async def lister(ville: Optional[str] = None, user: dict = Depends(get_current_u
         c["conflits"] = conf.get(c["id"], 0)
         c.setdefault("question_badge", True)
     return {"ville": v, "collectes": sorted(collectes, key=lambda c: c.get("cree_le", ""), reverse=True),
-            "departements": await _departements_ville(v)}
+            "departements": depts}
 
 
 @router.post("/stars/programme/collectes")
@@ -487,15 +489,18 @@ async def synchroniser(avant: dict, apres: Optional[dict]) -> None:
     cid = avant["id"]
     # 1. Retirer les créneaux de ce planning partout où ils étaient (ancienne date et nouvelle)
     dates = {d for d in (avant.get("date"), (apres or {}).get("date")) if d}
+    await db.precharger("stars_services")  # une lecture, puis toutes les écritures sans relire
+    retraits = []
     for d in dates:
         for svc in await db.stars_services.find({"ville": avant["ville"], "date": d}, {"_id": 0}).to_list(None):
             garde = [cr for cr in svc.get("creneaux") or [] if cr.get("source") != cid]
             if len(garde) == len(svc.get("creneaux") or []):
                 continue
             if garde:
-                await db.stars_services.update_one({"id": svc["id"]}, {"$set": {"creneaux": garde, "updated_at": _maintenant()}})
+                retraits.append(db.stars_services.update_one({"id": svc["id"]}, {"$set": {"creneaux": garde, "updated_at": _maintenant()}}))
             else:
-                await db.stars_services.delete_one({"id": svc["id"]})
+                retraits.append(db.stars_services.delete_one({"id": svc["id"]}))
+    await asyncio.gather(*retraits)  # documents différents : écritures envoyées en même temps
     if not apres or not apres.get("planning_service") or not apres.get("date"):
         return
     # 2. Reconstruire ses créneaux à la date du planning, département par département
@@ -505,6 +510,7 @@ async def synchroniser(avant: dict, apres: Optional[dict]) -> None:
     for r in reps:
         par_dept.setdefault(r["departement"], []).append(r)
     culte_defaut = "Culte 1" if apres.get("type") == "dimanche" else apres["titre"][:60]
+    ecritures = []
     for dept, liste in par_dept.items():
         creneaux: dict = {}
         for r in liste:
@@ -525,7 +531,8 @@ async def synchroniser(avant: dict, apres: Optional[dict]) -> None:
         existants = [cr for cr in (svc or {}).get("creneaux") or [] if cr.get("source") != cid]
         doc = {"id": sid, "ville": apres["ville"], "departement": dept, "date": apres["date"],
                "creneaux": existants + nouveaux, "updated_at": _maintenant(), "updated_by": "lien de planning"}
-        await db.stars_services.update_one({"id": sid}, {"$set": doc}, upsert=True)
+        ecritures.append(db.stars_services.update_one({"id": sid}, {"$set": doc}, upsert=True))
+    await asyncio.gather(*ecritures)
 
 
 # --------------------------------------------------------------------------- lien public (sans connexion)
@@ -540,9 +547,15 @@ async def _publique(jeton: str) -> dict:
 @router.get("/public/stars-planning/{jeton}")
 async def lire_public(jeton: str):
     c = await _publique(jeton)
-    depts = c.get("departements") or await _departements_ville(c["ville"])
-    stars = await db.stars.find({"ville": c["ville"], "statut": {"$ne": "inactif"}},
-                                {"_id": 0, "id": 1, "prenom": 1, "nom": 1, "departements": 1}).to_list(None)
+
+    async def _depts():
+        return c.get("departements") or await _departements_ville(c["ville"])
+    depts, stars, reps = await asyncio.gather(
+        _depts(),
+        db.stars.find({"ville": c["ville"], "statut": {"$ne": "inactif"}},
+                      {"_id": 0, "id": 1, "prenom": 1, "nom": 1, "departements": 1}).to_list(None),
+        db.stars_collecte_reponses.find({"collecte_id": c["id"], "statut": {"$ne": "a_valider"}},
+                                        {"_id": 0, "departement": 1, "nom": 1, "role": 1, "moments": 1, "star_id": 1, "badge": 1}).to_list(None))
     membres = {d: [] for d in depts}
     for s in stars:
         for d in s.get("departements") or []:
@@ -550,8 +563,6 @@ async def lire_public(jeton: str):
                 membres[d].append({"id": s["id"], "nom": f"{(s.get('prenom') or '').strip()} {(s.get('nom') or '').strip()}".strip()})
     for d in membres:
         membres[d].sort(key=lambda x: x["nom"].lower())
-    reps = await db.stars_collecte_reponses.find({"collecte_id": c["id"], "statut": {"$ne": "a_valider"}},
-                                                 {"_id": 0, "departement": 1, "nom": 1, "role": 1, "moments": 1, "star_id": 1, "badge": 1}).to_list(None)
     inscrits = {}
     for r in (await _avec_prenom_nom(reps, c["ville"]) if c.get("planning_public", True) else []):
         inscrits.setdefault(r["departement"], []).append({"nom": r["nom"], "prenom": r["prenom"], "nom_famille": r["nom_famille"],
