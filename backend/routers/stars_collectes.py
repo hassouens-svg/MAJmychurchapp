@@ -210,7 +210,7 @@ async def modifier(cid: str, data: MajCollecte, user: dict = Depends(get_current
         logo = str(b.get("logo") or "")
         if logo and not (logo.startswith("/badges/") or (logo.startswith("data:image/") and len(logo) <= 700_000)):
             raise HTTPException(status_code=400, detail="Logo trop lourd : choisissez une image plus petite.")
-        maj["badge"] = {"modele": "prestige" if b.get("modele") == "prestige" else "classique",
+        maj["badge"] = {"modele": "evenement",
                         "titre1": _propre(str(b.get("titre1") or ""), 20), "titre2": _propre(str(b.get("titre2") or ""), 24),
                         "evenement": _propre(str(b.get("evenement") or ""), 60), "logo": logo}
     nouveau = {**c, **maj}

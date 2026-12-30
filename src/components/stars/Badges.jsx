@@ -3,8 +3,8 @@ import jsPDF from 'jspdf';
 import { toJpeg } from 'html-to-image';
 
 /**
- * Badges STARS (600 × 1020 px, soit 60 × 102 mm à l'impression).
- * - BadgeEvenement : noir et bordeaux, « STAR EN SERVICE », un département (ex. Nuit de la Traversée).
+ * Badges STARS : hauteur de dessin 1020 px, largeur selon la taille d'impression choisie (7 × 10 cm par défaut).
+ * - BadgeEvenement : fond sombre et or, « STAR EN SERVICE », logo de l'événement, un département.
  * - BadgeStandard : bleu nuit, badge permanent avec tous les départements où la STAR sert.
  * L'export PDF passe par html-to-image (rendu du navigateur), polices comprises.
  */
@@ -38,77 +38,14 @@ function Ornement({ couleur }) {
   );
 }
 
-function Cadre({ or }) {
-  const coin = (s) => ({ position: 'absolute', width: 46, height: 46, borderColor: or, borderStyle: 'solid', ...s });
-  return (
-    <>
-      <div style={{ position: 'absolute', inset: 22, border: `1.5px solid ${or}`, borderRadius: 22, opacity: 0.75 }} />
-      <div style={{ position: 'absolute', inset: 29, border: `1px solid ${or}`, borderRadius: 17, opacity: 0.3 }} />
-      <i style={coin({ top: 14, left: 14, borderWidth: '3px 0 0 3px', borderTopLeftRadius: 26 })} />
-      <i style={coin({ top: 14, right: 14, borderWidth: '3px 3px 0 0', borderTopRightRadius: 26 })} />
-      <i style={coin({ bottom: 14, left: 14, borderWidth: '0 0 3px 3px', borderBottomLeftRadius: 26 })} />
-      <i style={coin({ bottom: 14, right: 14, borderWidth: '0 3px 3px 0', borderBottomRightRadius: 26 })} />
-    </>
-  );
-}
-
-function Devise({ or, texte = '#e9e2d4' }) {
-  const L = (c) => <b style={{ fontFamily: CINZEL, fontStyle: 'normal', fontWeight: 700, color: or, fontSize: 27 }}>{c}</b>;
-  return (
-    <p style={{ marginTop: 22, fontFamily: CORMORANT, fontStyle: 'italic', fontWeight: 500, fontSize: 26, lineHeight: 1.25, color: texte, textAlign: 'center' }}>
-      {L('S')}erviteur {L('T')}ravaillant {L('A')}ctivement<br />pour le {L('R')}oyaume
-    </p>
-  );
-}
-
-function CadreNom({ prenom, nom, or, accent }) {
-  const taille = (prenom || '').length > 12 ? 36 : 46;
-  return (
-    <div style={{ width: '100%', height: 134, borderRadius: 18, background: '#fbf8f1', border: `2px solid ${or}`,
-      boxShadow: '0 14px 30px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#1a1416', padding: '0 16px' }}>
-      {prenom || nom ? (
-        <>
-          <span style={{ fontFamily: CINZEL, fontWeight: 700, fontSize: taille, letterSpacing: 2, lineHeight: 1.05, textAlign: 'center' }}>{prenom}</span>
-          {nom && <span style={{ fontFamily: CORMORANT, fontWeight: 600, fontSize: 30, letterSpacing: 4, textTransform: 'uppercase', color: accent, marginTop: 6, textAlign: 'center', lineHeight: 1.05 }}>{nom}</span>}
-        </>
-      ) : <span style={{ width: '72%', borderBottom: `1.5px dashed ${accent}`, opacity: 0.4, height: 46 }} />}
-    </div>
-  );
-}
-
 const base = { position: 'relative', width: LARGEUR, height: HAUTEUR, overflow: 'hidden', color: '#fff', flex: 'none' };
+/** Taille d'impression par défaut, en cm (largeur × hauteur). */
+export const TAILLE_DEFAUT = { l: 7, h: 10 };
+/** Largeur de dessin (px) pour une taille donnée : la hauteur de dessin reste HAUTEUR. */
+export const largeurPour = (t) => Math.round(Math.min(900, Math.max(560, HAUTEUR * ((t?.l || TAILLE_DEFAUT.l) / (t?.h || TAILLE_DEFAUT.h)))));
 const colonne = { position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '64px 56px 54px' };
 
-/** Badge d'événement : noir et bordeaux. */
-export function BadgeEvenement({ prenom, nom, departement, titre1 = 'STAR', titre2 = 'EN SERVICE', evenement = '', arrondi = true }) {
-  const or = '#d8b46a';
-  const dept = (departement || '').toUpperCase();
-  return (
-    <div style={{ ...base, borderRadius: arrondi ? 34 : 0,
-      background: 'radial-gradient(120% 70% at 50% -10%, rgba(122,26,36,.6), rgba(122,26,36,0) 60%), radial-gradient(90% 60% at 50% 115%, rgba(122,26,36,.65), rgba(122,26,36,0) 60%), #0b090a' }}>
-      <Cadre or={or} />
-      <div style={colonne}>
-        <img src={LOGO} alt="" crossOrigin="anonymous" style={{ height: 150 }} />
-        <div style={{ marginTop: 26, textAlign: 'center', fontFamily: CINZEL, fontWeight: 700, lineHeight: 1 }}>
-          <span style={{ display: 'block', lineHeight: 1.05, fontSize: titre1.length > 6 ? 76 : 112, letterSpacing: 16, paddingLeft: 16, color: '#fff' }}>{titre1}</span>
-          {titre2 && <span style={{ display: 'block', lineHeight: 1.05, fontSize: titre2.length > 12 ? 48 : 64, letterSpacing: 7, paddingLeft: 7, marginTop: 12, color: '#f3dfae' }}>{titre2}</span>}
-        </div>
-        <div style={{ marginTop: 22 }}><Ornement couleur={or} /></div>
-        {evenement && <p style={{ marginTop: 10, fontFamily: CORMORANT, fontStyle: 'italic', fontWeight: 600, fontSize: 32, color: '#f3dfae', textAlign: 'center', lineHeight: 1.1 }}>{evenement}</p>}
-        <div style={{ marginTop: evenement ? 20 : 30, minWidth: 340, maxWidth: '100%', padding: '18px 46px', textAlign: 'center', border: `2px solid ${or}`, borderRadius: 999,
-          background: 'linear-gradient(180deg, rgba(122,26,36,.75), rgba(60,10,16,.9))', boxShadow: '0 10px 28px rgba(0,0,0,.55)', position: 'relative' }}>
-          <span style={{ position: 'absolute', left: 18, top: '50%', marginTop: -9, color: or, fontSize: 16 }}>◆</span>
-          <span style={{ fontFamily: CINZEL, fontWeight: 700, fontSize: dept.length > 14 ? 30 : dept.length > 10 ? 36 : 44, letterSpacing: 4, color: '#fff' }}>{dept}</span>
-          <span style={{ position: 'absolute', right: 18, top: '50%', marginTop: -9, color: or, fontSize: 16 }}>◆</span>
-        </div>
-        <div style={{ marginTop: 'auto', width: '100%' }}><CadreNom prenom={prenom} nom={nom} or={or} accent="#7a1a24" /></div>
-        <Devise or={or} />
-      </div>
-    </div>
-  );
-}
-
-/** Badge d'événement « Prestige » : rouge à rayons, or, logo de l'événement (ex. Nuit de la Traversée). */
+/** Badge d'événement : fond sombre, or, logo de l'événement (ex. Nuit de la Traversée). */
 const OR_TEXTE = { background: 'linear-gradient(180deg, #fff3c9 0%, #f0cd7a 38%, #c8912f 62%, #f5d98f 100%)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' };
 const LOGO_NET = '/badges/logo-icc-dijon-net.png';
 
@@ -132,12 +69,12 @@ function PlaqueOrnee({ texte }) {
   );
 }
 
-export function BadgePrestige({ prenom, nom, departement, titre1 = 'STAR', titre2 = 'EN SERVICE', evenement = '', logo = '', arrondi = true }) {
+export function BadgeEvenement({ prenom, nom, departement, titre1 = 'STAR', titre2 = 'EN SERVICE', evenement = '', logo = '', arrondi = true, largeur = LARGEUR }) {
   const points = [[118, 425], [716, 170], [500, 84], [765, 622], [58, 820], [665, 988], [210, 1180], [770, 1250]];
   return (
-    <div style={{ ...base, borderRadius: arrondi ? 34 : 0,
+    <div style={{ ...base, width: largeur, borderRadius: arrondi ? 34 : 0,
       background: 'radial-gradient(38% 26% at 100% 0%, rgba(150,18,28,.85), rgba(150,18,28,0) 100%), radial-gradient(40% 24% at 0% 100%, rgba(150,18,28,.8), rgba(150,18,28,0) 100%), radial-gradient(30% 20% at 100% 100%, rgba(120,14,22,.55), rgba(120,14,22,0) 100%), radial-gradient(30% 18% at 0% 0%, rgba(120,14,22,.4), rgba(120,14,22,0) 100%), linear-gradient(135deg, rgba(255,255,255,0) 55%, rgba(255,255,255,.035) 55%, rgba(255,255,255,0) 75%), #070607' }}>
-      {points.map(([x, y], i) => <i key={i} style={{ position: 'absolute', left: x * LARGEUR / 832, top: y * HAUTEUR / 1416, width: 7, height: 7, borderRadius: '50%', background: '#e9c27a', opacity: 0.35, boxShadow: '0 0 6px #e9c27a' }} />)}
+      {points.map(([x, y], i) => <i key={i} style={{ position: 'absolute', left: x * largeur / 832, top: y * HAUTEUR / 1416, width: 7, height: 7, borderRadius: '50%', background: '#e9c27a', opacity: 0.35, boxShadow: '0 0 6px #e9c27a' }} />)}
       <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '34px 34px 30px' }}>
         <img src={LOGO_NET} alt="" style={{ height: 112 }} />
         {logo
@@ -171,15 +108,15 @@ export function BadgePrestige({ prenom, nom, departement, titre1 = 'STAR', titre
 /** Badge standard : bleu roi, étoile argent et or, inspiré de l'affiche « Camp des S.T.A.R. ». */
 const MONT = "'Montserrat', 'Arial Black', Arial, sans-serif";
 
-function FondArches() {
+function FondArches({ largeur = LARGEUR }) {
   // motif d'arches très discret, comme le fond de l'affiche
   const arches = [];
   for (let y = -40; y < HAUTEUR; y += 92) {
-    for (let x = (y / 92) % 2 ? -46 : 0; x < LARGEUR + 92; x += 92) {
+    for (let x = (y / 92) % 2 ? -46 : 0; x < largeur + 92; x += 92) {
       arches.push(<path key={`${x}-${y}`} d={`M${x} ${y + 92} Q${x} ${y} ${x + 46} ${y} Q${x + 92} ${y} ${x + 92} ${y + 92}`} />);
     }
   }
-  return <svg width={LARGEUR} height={HAUTEUR} style={{ position: 'absolute', inset: 0 }} fill="none" stroke="#ffffff" strokeOpacity=".05" strokeWidth="1.2">{arches}</svg>;
+  return <svg width={largeur} height={HAUTEUR} style={{ position: 'absolute', inset: 0 }} fill="none" stroke="#ffffff" strokeOpacity=".05" strokeWidth="1.2">{arches}</svg>;
 }
 
 function TitreStar() {
@@ -223,15 +160,15 @@ function TitreStar() {
   );
 }
 
-export function BadgeStandard({ prenom, nom, departements = [], ville = '', arrondi = true }) {
+export function BadgeStandard({ prenom, nom, departements = [], ville = '', arrondi = true, largeur = LARGEUR }) {
   const or = '#e7c271';
   const depts = departements.slice(0, 4);
   const taille = depts.length > 2 ? 22 : 28;
   const tPrenom = (prenom || '').length > 12 ? 44 : 58;
   return (
-    <div style={{ ...base, borderRadius: arrondi ? 34 : 0, fontFamily: MONT,
+    <div style={{ ...base, width: largeur, borderRadius: arrondi ? 34 : 0, fontFamily: MONT,
       background: 'radial-gradient(80% 45% at 50% 30%, #2453d6 0%, rgba(36,83,214,0) 70%), linear-gradient(180deg, #1a3fb4 0%, #102c8f 50%, #0b1f6b 100%)' }}>
-      <FondArches />
+      <FondArches largeur={largeur} />
       <div style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '46px 30px 40px' }}>
         <img src={LOGO} alt="" crossOrigin="anonymous" style={{ height: 130 }} />
         <div style={{ marginTop: 10 }}><TitreStar /></div>
@@ -265,34 +202,39 @@ export function BadgeStandard({ prenom, nom, departements = [], ville = '', arro
 }
 
 /** Aperçu réduit d'un badge. */
-export function Apercu({ echelle = 0.32, children, choisi = true, onClick, titre }) {
+export function Apercu({ echelle = 0.32, children, choisi = true, onClick, titre, largeur = LARGEUR }) {
   return (
     <button type="button" onClick={onClick} title={titre} aria-pressed={choisi}
       className={`relative shrink-0 rounded-[14px] transition ${choisi ? 'ring-2 ring-indigo-500 ring-offset-2' : 'opacity-40 grayscale'}`}
-      style={{ width: LARGEUR * echelle, height: HAUTEUR * echelle }}>
-      <div style={{ transform: `scale(${echelle})`, transformOrigin: 'top left', width: LARGEUR, height: HAUTEUR, pointerEvents: 'none' }}>{children}</div>
+      style={{ width: largeur * echelle, height: HAUTEUR * echelle }}>
+      <div style={{ transform: `scale(${echelle})`, transformOrigin: 'top left', width: largeur, height: HAUTEUR, pointerEvents: 'none' }}>{children}</div>
     </button>
   );
 }
 
 /**
- * Exporte les badges rendus dans `conteneur` (un élément par badge, attribut data-badge) en PDF A4 :
- * 6 badges par page (3 × 2), 60 × 102 mm, avec traits de coupe légers.
+ * Exporte les badges rendus dans `conteneur` (un élément par badge, attribut data-badge) en PDF A4 portrait,
+ * à la taille demandée (cm), autant de badges par page que possible, avec un fin contour de découpe.
  */
-export async function exporterBadgesPdf(conteneur, fichier, onProgres) {
+export async function exporterBadgesPdf(conteneur, fichier, onProgres, taille = TAILLE_DEFAUT) {
   await Promise.all(['900 40px Montserrat', '800 40px Montserrat', '600 20px Montserrat', '700 40px Cinzel', '500 40px Cinzel', '600 30px "Cormorant Garamond"', 'italic 500 26px "Cormorant Garamond"']
     .map((f) => document.fonts?.load(f).catch(() => null)));
   await document.fonts?.ready;
   const elements = [...conteneur.querySelectorAll('[data-badge]')];
   if (!elements.length) return;
+  const W = Math.min(190, Math.max(30, (taille?.l || TAILLE_DEFAUT.l) * 10));
+  const H = Math.min(277, Math.max(30, (taille?.h || TAILLE_DEFAUT.h) * 10));
+  const ecart = 4;
+  const nx = Math.max(1, Math.floor((200 + ecart) / (W + ecart))); const ny = Math.max(1, Math.floor((287 + ecart) / (H + ecart)));
+  const parPage = nx * ny;
+  const x0 = (210 - (nx * W + (nx - 1) * ecart)) / 2; const y0 = (297 - (ny * H + (ny - 1) * ecart)) / 2;
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
-  const W = 60; const H = 102; const ecart = 4;
-  const x0 = (210 - (3 * W + 2 * ecart)) / 2; const y0 = (297 - (2 * H + ecart)) / 2;
   for (let i = 0; i < elements.length; i += 1) {
-    if (i && i % 6 === 0) doc.addPage();
-    const pos = i % 6; const x = x0 + (pos % 3) * (W + ecart); const y = y0 + Math.floor(pos / 3) * (H + ecart);
+    if (i && i % parPage === 0) doc.addPage();
+    const pos = i % parPage; const x = x0 + (pos % nx) * (W + ecart); const y = y0 + Math.floor(pos / nx) * (H + ecart);
+    const el = elements[i].firstElementChild || elements[i];
     // eslint-disable-next-line no-await-in-loop
-    const image = await toJpeg(elements[i], { pixelRatio: 1.6, quality: 0.92, backgroundColor: '#ffffff', width: LARGEUR, height: HAUTEUR, cacheBust: false });
+    const image = await toJpeg(el, { pixelRatio: 1.6, quality: 0.92, width: el.offsetWidth, height: el.offsetHeight, cacheBust: false });
     doc.addImage(image, 'JPEG', x, y, W, H);
     doc.setDrawColor(200); doc.setLineWidth(0.1);
     doc.rect(x, y, W, H);

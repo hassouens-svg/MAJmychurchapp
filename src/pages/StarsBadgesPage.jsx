@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Download, Loader2, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import AppShell from '../components/AppShell';
-import { Apercu, BadgeEvenement, BadgePrestige, BadgeStandard, exporterBadgesPdf, usePolicesBadges } from '../components/stars/Badges';
+import { Apercu, BadgeEvenement, BadgeStandard, TAILLE_DEFAUT, exporterBadgesPdf, largeurPour, usePolicesBadges } from '../components/stars/Badges';
 import { dateLongue, starsApi, useVilleStars } from '../lib/stars';
 
 /**
@@ -16,7 +16,7 @@ import { dateLongue, starsApi, useVilleStars } from '../lib/stars';
 const champ = 'h-9 rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-500';
 const onglet = (actif) => `rounded-md px-4 py-2 text-sm font-semibold ${actif ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
 
-function Export({ badges, rendu, fichier }) {
+function Export({ badges, rendu, fichier, taille }) {
   const zone = useRef(null);
   const [progres, setProgres] = useState(null);
   const lancer = async () => {
@@ -25,7 +25,7 @@ function Export({ badges, rendu, fichier }) {
     try {
       await new Promise((r) => setTimeout(r, 120));
       await Promise.all([...zone.current.querySelectorAll('img')].map((im) => (im.complete ? null : new Promise((r) => { im.onload = r; im.onerror = r; }))));
-      await exporterBadgesPdf(zone.current, fichier, (i, n) => setProgres([i, n]));
+      await exporterBadgesPdf(zone.current, fichier, (i, n) => setProgres([i, n]), taille);
       toast.success(`${badges.length} badge${badges.length > 1 ? 's' : ''} exporté${badges.length > 1 ? 's' : ''}.`);
     } catch (e) { toast.error(`Export impossible : ${e.message}`); } finally { setProgres(null); }
   };
@@ -45,13 +45,13 @@ function Export({ badges, rendu, fichier }) {
   );
 }
 
-function Grille({ badges, exclus, basculer, rendu }) {
+function Grille({ badges, exclus, basculer, rendu, largeur }) {
   if (!badges.length) return <p className="rounded-xl bg-white p-10 text-center text-slate-500">Aucun badge à afficher avec ces filtres.</p>;
   return (
     <div className="flex flex-wrap gap-4" data-testid="badges-grille">
       {badges.map((b) => (
         <div key={b.cle} className="flex flex-col items-center gap-1.5">
-          <Apercu choisi={!exclus.has(b.cle)} onClick={() => basculer(b.cle)} titre="Cliquer pour inclure ou exclure">{rendu(b, true)}</Apercu>
+          <Apercu largeur={largeur} choisi={!exclus.has(b.cle)} onClick={() => basculer(b.cle)} titre="Cliquer pour inclure ou exclure">{rendu(b, true)}</Apercu>
           <p className="max-w-[192px] truncate text-xs text-slate-600">{b.libelle}</p>
         </div>
       ))}
@@ -65,7 +65,8 @@ function useExclusion() {
   return { exclus, basculer, tout: () => setExclus(new Set()), aucun: (cles) => setExclus(new Set(cles)) };
 }
 
-function OngletStandard({ ville }) {
+function OngletStandard({ ville, taille }) {
+  const largeur = largeurPour(taille);
   const [ctx, setCtx] = useState(null);
   const [dept, setDept] = useState('');
   const [q, setQ] = useState('');
@@ -77,7 +78,7 @@ function OngletStandard({ ville }) {
     .filter((s) => `${s.prenom} ${s.nom}`.toLowerCase().includes(q.toLowerCase()))
     .map((s) => ({ cle: s.id, prenom: (s.prenom || '').trim(), nom: (s.nom || '').trim(), departements: s.departements || [], libelle: `${s.prenom || ''} ${s.nom || ''}`.trim() })), [ctx, dept, q]);
   const choisis = badges.filter((b) => !exclus.has(b.cle));
-  const rendu = (b, arrondi) => <BadgeStandard prenom={b.prenom} nom={b.nom} departements={b.departements} ville={ville} arrondi={arrondi} />;
+  const rendu = (b, arrondi) => <BadgeStandard prenom={b.prenom} nom={b.nom} departements={b.departements} ville={ville} arrondi={arrondi} largeur={largeur} />;
   if (!ctx) return <div className="h-64 animate-pulse rounded-xl bg-white" />;
   return (
     <>
@@ -90,15 +91,16 @@ function OngletStandard({ ville }) {
         <button type="button" onClick={tout} className="text-sm font-medium text-indigo-700 hover:underline">Tout sélectionner</button>
         <button type="button" onClick={() => aucun(badges.map((b) => b.cle))} className="text-sm font-medium text-slate-500 hover:underline">Tout désélectionner</button>
         <div className="flex-1" />
-        <Export badges={choisis} rendu={rendu} fichier={`Badges STARS ${ville}${dept ? ` ${dept}` : ''}`} />
+        <Export taille={taille} badges={choisis} rendu={rendu} fichier={`Badges STARS ${ville}${dept ? ` ${dept}` : ''}`} />
       </div>
       <p className="mb-3 text-sm text-slate-500">{badges.length} STAR{badges.length > 1 ? 'S' : ''} · {choisis.length} sélectionnée{choisis.length > 1 ? 's' : ''}. Cliquez sur un badge pour l&apos;exclure de l&apos;impression.</p>
-      <Grille badges={badges} exclus={exclus} basculer={basculer} rendu={rendu} />
+      <Grille badges={badges} exclus={exclus} basculer={basculer} rendu={rendu} largeur={largeur} />
     </>
   );
 }
 
-function OngletEvenement({ ville, planningInitial, deptInitial }) {
+function OngletEvenement({ ville, planningInitial, deptInitial, taille }) {
+  const largeur = largeurPour(taille);
   const [collectes, setCollectes] = useState(null);
   const [id, setId] = useState(planningInitial || '');
   const [data, setData] = useState(null);
@@ -107,7 +109,6 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
   const [titre1, setTitre1] = useState('STAR');
   const [titre2, setTitre2] = useState('EN SERVICE');
   const [evenement, setEvenement] = useState('');
-  const [modele, setModele] = useState('classique'); // classique | prestige
   const [logo, setLogo] = useState('');
   const [sauve, setSauve] = useState(true);
   const { exclus, basculer, tout, aucun } = useExclusion();
@@ -116,14 +117,13 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
     const nuit = /travers/i.test(c?.titre || '');
     setTitre1(b?.titre1 || 'STAR'); setTitre2(b ? b.titre2 : 'EN SERVICE');
     setEvenement(b ? b.evenement : (c?.titre || '').replace(/^planning de service( du| de la| de| des)?\s*/i, ''));
-    setModele(b?.modele || (nuit ? 'prestige' : 'classique'));
     setLogo(b ? b.logo : (nuit ? '/badges/nuit-de-la-traversee.png' : ''));
     setSauve(true);
   };
   const changer = (f) => (v) => { f(v); setSauve(false); };
   const enregistrerModele = async () => {
     try {
-      await starsApi(`/collectes/${id}`, { method: 'PUT', body: { badge: { modele, titre1, titre2, evenement, logo } } });
+      await starsApi(`/collectes/${id}`, { method: 'PUT', body: { badge: { modele: 'evenement', titre1, titre2, evenement, logo } } });
       setSauve(true); toast.success('Modèle de badge enregistré pour ce planning.');
     } catch (e) { toast.error(e.message); }
   };
@@ -161,9 +161,7 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
     .sort((a, b) => a.departement.localeCompare(b.departement, 'fr') || `${a.prenom}`.localeCompare(`${b.prenom}`, 'fr'))
     .map((r) => ({ cle: r.id, prenom: r.prenom, nom: r.nom_famille, departement: r.departement, libelle: `${r.nom} · ${r.departement}` }));
   const choisis = badges.filter((b) => !exclus.has(b.cle));
-  const rendu = (b, arrondi) => (modele === 'prestige'
-    ? <BadgePrestige prenom={b.prenom} nom={b.nom} departement={b.departement} titre1={titre1} titre2={titre2} evenement={evenement} logo={logo} arrondi={arrondi} />
-    : <BadgeEvenement prenom={b.prenom} nom={b.nom} departement={b.departement} titre1={titre1} titre2={titre2} evenement={evenement} arrondi={arrondi} />);
+  const rendu = (b, arrondi) => <BadgeEvenement prenom={b.prenom} nom={b.nom} departement={b.departement} titre1={titre1} titre2={titre2} evenement={evenement} logo={logo} arrondi={arrondi} largeur={largeur} />;
   if (!collectes) return <div className="h-64 animate-pulse rounded-xl bg-white" />;
   if (!collectes.length) return <p className="rounded-xl bg-white p-10 text-center text-slate-500">Aucun planning d&apos;événement. Créez-en un dans « Plannings d&apos;événement ».</p>;
   const sans = reps.filter((r) => r.badge === 'non').length;
@@ -187,14 +185,7 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
           <label className="col-span-2 block text-xs font-medium text-slate-600">Nom de l&apos;événement sur le badge (facultatif)<input className={`${champ} mt-1 w-full`} value={evenement} onChange={(e) => changer(setEvenement)(e.target.value)} placeholder="Nuit de la Traversée" data-testid="badges-evenement" /></label>
         </div>
         <div className="flex flex-wrap items-end gap-3 border-t border-slate-100 pt-3 lg:col-span-2">
-          <div className="text-xs font-medium text-slate-600">Modèle du badge
-            <div className="mt-1 flex gap-1 rounded-md bg-slate-100 p-1 text-sm">
-              <button type="button" onClick={() => changer(setModele)('classique')} className={onglet(modele === 'classique')} data-testid="modele-classique">Classique (noir)</button>
-              <button type="button" onClick={() => changer(setModele)('prestige')} className={onglet(modele === 'prestige')} data-testid="modele-prestige">Prestige (rouge et or)</button>
-            </div>
-          </div>
-          {modele === 'prestige' && (
-            <div className="flex items-end gap-2 text-xs font-medium text-slate-600">
+          <div className="flex items-end gap-2 text-xs font-medium text-slate-600">
               <div>Logo de l&apos;événement
                 <div className="mt-1 flex items-center gap-2">
                   <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
@@ -207,7 +198,6 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
                 </div>
               </div>
             </div>
-          )}
           <div className="flex-1" />
           <button type="button" onClick={enregistrerModele} disabled={sauve} data-testid="modele-enregistrer"
             className="inline-flex h-9 items-center rounded-md border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50">
@@ -230,15 +220,23 @@ function OngletEvenement({ ville, planningInitial, deptInitial }) {
         <button type="button" onClick={tout} className="text-sm font-medium text-indigo-700 hover:underline">Tout sélectionner</button>
         <button type="button" onClick={() => aucun(badges.map((b) => b.cle))} className="text-sm font-medium text-slate-500 hover:underline">Tout désélectionner</button>
         <div className="flex-1" />
-        <Export badges={choisis} rendu={rendu} fichier={`Badges ${data?.collecte?.titre || 'événement'}${depts.length ? ` ${depts.join(' ')}` : ''}`} />
+        <Export taille={taille} badges={choisis} rendu={rendu} fichier={`Badges ${data?.collecte?.titre || 'événement'}${depts.length ? ` ${depts.join(' ')}` : ''}`} />
       </div>
-      {!data ? <div className="h-64 animate-pulse rounded-xl bg-white" /> : <Grille badges={badges} exclus={exclus} basculer={basculer} rendu={rendu} />}
+      {!data ? <div className="h-64 animate-pulse rounded-xl bg-white" /> : <Grille badges={badges} exclus={exclus} basculer={basculer} rendu={rendu} largeur={largeur} />}
     </>
   );
 }
 
+function lireTaille() {
+  try { const t = JSON.parse(localStorage.getItem('badges_taille') || 'null'); if (t?.l > 0 && t?.h > 0) return t; } catch { /* rien */ }
+  return TAILLE_DEFAUT;
+}
+
 export default function StarsBadgesPage() {
   usePolicesBadges();
+  const [taille, setTailleBrute] = useState(lireTaille);
+  const setTaille = (t) => { setTailleBrute(t); localStorage.setItem('badges_taille', JSON.stringify(t)); };
+  const cm = (v, min, max) => Math.min(max, Math.max(min, Math.round((parseFloat(String(v).replace(',', '.')) || 0) * 10) / 10));
   const navigate = useNavigate();
   const { ville, params, setParams } = useVilleStars();
   const vue = params.get('onglet') === 'evenement' ? 'evenement' : 'standard';
@@ -250,7 +248,7 @@ export default function StarsBadgesPage() {
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-indigo-600">Ministère des STARS · {ville}</p>
             <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900"><BadgeCheck className="h-6 w-6 text-indigo-600" />Badges STARS</h1>
-            <p className="text-sm text-slate-500">Prévisualisez, choisissez, puis exportez en PDF (6 badges par page A4, 6 × 10 cm).</p>
+            <p className="text-sm text-slate-500">Prévisualisez, choisissez, puis exportez en PDF (plusieurs badges par page A4, à la taille choisie).</p>
           </div>
           <button type="button" onClick={() => navigate(`/ministere-stars/tableau-de-bord?ville=${encodeURIComponent(ville)}`)} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"><ArrowLeft className="h-4 w-4" />Tableau de bord STARS</button>
         </div>
@@ -258,7 +256,15 @@ export default function StarsBadgesPage() {
           <button type="button" onClick={() => changer('standard')} className={onglet(vue === 'standard')} data-testid="onglet-standard">Badges standard</button>
           <button type="button" onClick={() => changer('evenement')} className={onglet(vue === 'evenement')} data-testid="onglet-evenement">Badges d&apos;événement</button>
         </div>
-        {ville && (vue === 'standard' ? <OngletStandard ville={ville} /> : <OngletEvenement ville={ville} planningInitial={params.get('planning') || ''} deptInitial={params.get('dept') || ''} />)}
+        <div className="mb-5 ml-0 flex flex-wrap items-center gap-2 text-sm sm:ml-4 sm:inline-flex" data-testid="badges-taille">
+          <span className="font-medium text-slate-600">Taille du badge :</span>
+          <input type="number" step="0.5" min="3" max="19" value={taille.l} onChange={(e) => setTaille({ ...taille, l: cm(e.target.value, 3, 19) })} className={`${champ} w-20`} aria-label="Largeur en cm" data-testid="taille-l" />
+          <span className="text-slate-500">×</span>
+          <input type="number" step="0.5" min="3" max="27" value={taille.h} onChange={(e) => setTaille({ ...taille, h: cm(e.target.value, 3, 27) })} className={`${champ} w-20`} aria-label="Hauteur en cm" data-testid="taille-h" />
+          <span className="text-slate-500">cm (largeur × hauteur)</span>
+          {(taille.l !== TAILLE_DEFAUT.l || taille.h !== TAILLE_DEFAUT.h) && <button type="button" onClick={() => setTaille(TAILLE_DEFAUT)} className="text-indigo-700 hover:underline">7 × 10 cm</button>}
+        </div>
+        {ville && (vue === 'standard' ? <OngletStandard ville={ville} taille={taille} /> : <OngletEvenement ville={ville} planningInitial={params.get('planning') || ''} deptInitial={params.get('dept') || ''} taille={taille} />)}
       </div>
     </AppShell>
   );
